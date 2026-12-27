@@ -1,0 +1,5 @@
+# Pins torch to the same build the trained models were made with (PyTorch 2.6.0, CUDA 12.4).
+# Used by setup_uv.sh so that no later package can silently upgrade torch.
+torch==2.6.0
+torchvision==0.21.0
+torchaudio==2.6.0

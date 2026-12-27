@@ -1,0 +1,418 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "LLM · pretrain",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_pretrain.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · sft",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_full_sft.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · moe-pretrain",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_pretrain.py",
+      "args": [
+        "--use_moe",
+        "1"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · moe-sft",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_full_sft.py",
+      "args": [
+        "--use_moe",
+        "1"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · tool-sft",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_full_sft.py",
+      "args": [
+        "--from_weight",
+        "full_sft",
+        "--save_weight",
+        "toolsft",
+        "--data_path",
+        "dataset/llm/toolsft_mix_en.jsonl",
+        "--val_data_path",
+        "dataset/llm/toolcall_en_val.jsonl",
+        "--epochs",
+        "2",
+        "--batch_size",
+        "16",
+        "--learning_rate",
+        "2e-5",
+        "--max_seq_len",
+        "768",
+        "--eval_interval",
+        "200",
+        "--save_interval",
+        "500"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · dpo",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_dpo.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · lora",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_lora.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · agent-rl",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_agent.py",
+      "args": [
+        "--from_weight",
+        "toolsft"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · grpo",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_grpo.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · ppo",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_ppo.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · distill",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_distillation.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · dllm",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_dllm.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · bench",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/llm/eval_bench.py",
+      "args": [
+        "--save_dir",
+        "out/llm",
+        "--weight",
+        "full_sft"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · toolcall-test",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/data_pipeline/measure_toolcall.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · val",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/llm/eval_val.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "LLM · chat",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/llm/eval_llm.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "VISION · pretrain",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/vision/train_pretrain_vlm.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "VISION · sft",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/vision/train_sft_vlm.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "VISION · eval",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/vision/eval_vlm.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "VISION · convert",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/vision/convert_vlm.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "OMNI · t2a",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/omni/train_sft_omni.py",
+      "args": [
+        "--data_path",
+        "dataset/omni/sft_t2a_mini.parquet",
+        "--epochs",
+        "1",
+        "--learning_rate",
+        "5e-4",
+        "--batch_size",
+        "40",
+        "--max_seq_len",
+        "512",
+        "--from_weight",
+        "full_sft",
+        "--from_dir",
+        "out/llm",
+        "--save_weight",
+        "sft_t2a"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "OMNI · a2a-proj",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/omni/train_sft_omni.py",
+      "args": [
+        "--data_path",
+        "dataset/omni/sft_a2a_mini.parquet",
+        "--epochs",
+        "1",
+        "--learning_rate",
+        "5e-4",
+        "--batch_size",
+        "40",
+        "--max_seq_len",
+        "640",
+        "--mode",
+        "audio_proj",
+        "--from_weight",
+        "sft_t2a",
+        "--from_dir",
+        "out/omni",
+        "--save_weight",
+        "sft_a2a_proj"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "OMNI · a2a",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/omni/train_sft_omni.py",
+      "args": [
+        "--data_path",
+        "dataset/omni/sft_a2a_mini.parquet",
+        "--epochs",
+        "1",
+        "--learning_rate",
+        "2e-5",
+        "--batch_size",
+        "16",
+        "--max_seq_len",
+        "768",
+        "--from_weight",
+        "sft_a2a_proj",
+        "--from_dir",
+        "out/omni",
+        "--save_weight",
+        "sft_omni"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "OMNI · eval",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/omni/eval_omni.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    },
+    {
+      "name": "OMNI · convert",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/omni/convert_omni.py",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      }
+    }
+  ]
+}

@@ -1,0 +1,376 @@
+# GRPO / CISPO reinforcement learning, an optional Step 5. Starts from out/full_sft_768.pth. There are no answers in
+# the data (dataset/rlaif_en.jsonl holds prompts only). For every prompt the model writes num_generations answers
+# ('rollouts'), each answer gets a reward, and the model is pushed towards the answers that scored ABOVE the group's
+# average and away from those below it. Comparing answers within their own group (Group Relative) replaces the
+# separate critic network PPO needs. A KL penalty keeps the model close to a frozen reference copy so it cannot drift
+# into nonsense that happens to fool the reward model. Writes out/grpo_768.pth.
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
+# Work from this script's folder (trainer/) whatever folder it was started from, because every default path is
+# relative to the project root (dataset/llm, model, out/llm, checkpoints/llm). Relative paths you pass in flags are therefore
+# relative to trainer/ too; absolute paths work from anywhere.
+os.chdir(ROOT)
+
+import datasets  # noqa: F401  # Windows pyarrow/torch DLL conflict workaround (issue #771)
+import argparse
+import math
+import re
+import gc
+import warnings
+import torch
+import torch.nn.functional as F
+import torch.distributed as dist
+from transformers import AutoTokenizer
+from contextlib import nullcontext
+from torch import optim
+from torch.nn.parallel import DistributedDataParallel
+from torch.utils.data import DataLoader, DistributedSampler
+from torch.optim.lr_scheduler import CosineAnnealingLR
+from transformers import AutoModel
+from model.llm import DeuConfig, DeuForCausalLM
+from dataset.llm.lm_dataset import RLAIFDataset
+from trainer.common.trainer_utils import Logger, is_main_process, lm_checkpoint, init_distributed_mode, setup_seed, SkipBatchSampler, init_model, LMForRewardModel, rep_penalty, resolve_dtype
+from trainer.common.train_monitor import TrainMonitor
+from trainer.common.rollout_engine import create_rollout_engine
+
+warnings.filterwarnings('ignore')
+
+
+# Reward for every generated answer = small format rules + the InternLM2 reward model's score:
+#   +0.5 / -0.5  answer length between 20 and 800 characters
+#   +1.0 / -0.5  if it thought: the <think> part is 20-300 characters;  +0.25 / -0.25  exactly one </think>
+#   - rep_penalty(answer)   (up to -0.5 for repeating itself)
+#   + reward model score in [-3, 3]  (judges only the answer after </think>)
+def calculate_rewards(prompts, responses, reward_model):
+    rewards = torch.zeros(len(responses), device=args.device)
+
+    with torch.no_grad():
+        reward_model_scores = []
+        batch_size = len(prompts)
+
+        for i in range(batch_size):
+            for j in range(args.num_generations):
+                # Answers are laid out prompt by prompt: answers i*num_generations ... i*num_generations +
+                # num_generations - 1 belong to prompt i.
+                response_idx = i * args.num_generations + j
+                response = responses[response_idx]
+                prompt = prompts[i]
+
+                # Recover the message list from the chat-template string so the reward model sees the conversation.
+                pattern = r"<\|im_start\|>(system|user|assistant)\s+(.*?)<\|im_end\|>"
+                matches = re.findall(pattern, prompt, re.DOTALL)
+                messages = [{"role": role, "content": content.strip()} for role, content in matches]
+                answer = response
+                rewards[response_idx] += 0.5 if 20 <= len(response.strip()) <= 800 else -0.5
+                if '</think>' in response:
+                    thinking_content, answer_content = response.split('</think>', 1)
+                    rewards[response_idx] += 1.0 if 20 <= len(thinking_content.strip()) <= 300 else -0.5
+                    rewards[response_idx] += 0.25 if response.count('</think>') == 1 else -0.25
+                    answer = answer_content.strip()
+                rewards[response_idx] -= rep_penalty(answer)
+
+                score = reward_model.get_score(messages, answer)
+                reward_model_scores.append(score)
+
+        reward_model_scores = torch.tensor(reward_model_scores, device=args.device)
+        rewards += reward_model_scores
+
+    return rewards
+
+
+# One RL step per batch of prompts: generate, score, compare within groups, update.
+def grpo_train_epoch(epoch, loader, iters, rollout_engine, ref_model, reward_model, start_step=0, wandb=None, use_sglang=False):
+    for step, batch in enumerate(loader, start=start_step + 1):
+        prompts = batch['prompt']  # list[str], length B
+        # Left padding: prompts of different lengths are padded on the LEFT so that all of them end at the same
+        # position
+        # and generation continues right after each prompt.
+        prompt_inputs = tokenizer(prompts, return_tensors="pt", padding=True, return_token_type_ids=False,
+                                  padding_side="left", add_special_tokens=False).to(args.device)
+        if args.max_seq_len:
+            # Keep only the last max_seq_len prompt tokens.
+            prompt_inputs["input_ids"] = prompt_inputs["input_ids"][:, -args.max_seq_len:]
+            prompt_inputs["attention_mask"] = prompt_inputs["attention_mask"][:, -args.max_seq_len:]
+
+        # Rollout: sample num_generations answers per prompt (temperature 0.8 for variety). The rollout engine is
+        # either
+        # this same model in PyTorch or an SGLang server. per_token_logps = log-probs of the sampled tokens at
+        # sampling time.
+        rollout_result = rollout_engine.rollout(
+            prompt_ids=prompt_inputs["input_ids"],
+            attention_mask=prompt_inputs["attention_mask"],
+            num_generations=args.num_generations,
+            max_new_tokens=args.max_gen_len,
+            temperature=0.8,
+        )
+        outputs = rollout_result.output_ids
+        completion_ids = rollout_result.completion_ids
+        completions = rollout_result.completions
+        old_per_token_logps = rollout_result.per_token_logps.to(args.device).detach()
+        prompt_lens = rollout_result.prompt_lens.to(args.device)
+        # full_mask marks real tokens (prompt + answer) vs padding; logp_pos are the positions of the answer tokens.
+        full_mask = (outputs != tokenizer.pad_token_id).long()
+        logp_pos = prompt_lens.unsqueeze(1) - 1 + torch.arange(completion_ids.size(1), device=args.device).unsqueeze(0)
+        full_mask.scatter_(1, logp_pos + 1, rollout_result.completion_mask.to(args.device, dtype=full_mask.dtype))
+
+        rewards = calculate_rewards(prompts, completions, reward_model).to(args.device)  # [B*num_gen]
+
+        # Run the CURRENT model over prompt + answer to get log p of every answer token, now with gradients. This is
+        # what the update changes.
+        with autocast_ctx:
+            res = model(outputs, attention_mask=full_mask)
+            aux_loss = res.aux_loss if lm_config.use_moe else torch.tensor(0.0, device=args.device)
+            per_token_logps = F.log_softmax(res.logits[:, :-1, :], dim=-1).gather(2, outputs[:, 1:].unsqueeze(-1)).squeeze(-1).gather(1, logp_pos)
+
+        # The frozen reference model's log-probs of the same tokens (for the KL penalty).
+        with torch.no_grad():
+            ref_per_token_logps = F.log_softmax(ref_model(outputs, attention_mask=full_mask).logits[:, :-1, :], dim=-1).gather(2, outputs[:, 1:].unsqueeze(-1)).squeeze(-1).gather(1, logp_pos)
+
+        if args.debug_mode and is_main_process() and step % args.debug_interval == 0:
+            for i in range(len(prompts)):
+                Logger(f"[DEBUG] step={step}, sample[{i}]")
+                Logger('-'*100)
+                Logger(f"{'=' * 30} [DEBUG] sample[{i}] CONTEXT_BEGIN {'=' * 30}")
+                Logger(prompts[i])
+                Logger(f"{'=' * 31} [DEBUG] sample[{i}] CONTEXT_END {'=' * 31}")
+                for j in range(args.num_generations):
+                    idx = i * args.num_generations + j
+                    Logger(f"{'=' * 28} [DEBUG] gen[{j}] RESPONSE_BEGIN {'=' * 28}")
+                    Logger(completions[idx])
+                    Logger(f"{'=' * 29} [DEBUG] gen[{j}] RESPONSE_END {'=' * 29}")
+                    Logger(f"[DEBUG] gen[{j}] reward={rewards[idx].item():.4f}")
+                Logger('='*100)
+
+        # Group-relative advantage: within each prompt's group, (reward - group mean) / group std. Positive = better
+        # than this prompt's other answers, negative = worse. The absolute reward level does not matter, only the
+        # ranking.
+        grouped_rewards = rewards.view(-1, args.num_generations)  # [B, num_gen]
+        mean_r = grouped_rewards.mean(dim=1).repeat_interleave(args.num_generations)  # [B*num_gen]
+        std_r = grouped_rewards.std(dim=1, unbiased=False).repeat_interleave(args.num_generations)  # [B*num_gen]
+        advantages = (rewards - mean_r) / (std_r + 1e-4)  # [B*num_gen]
+
+        # Only learn from answer tokens up to and including the first <|im_end|>; anything after it is padding.
+        completion_pad_mask = rollout_result.completion_mask.to(args.device).bool()
+        is_eos = (completion_ids == tokenizer.eos_token_id) & completion_pad_mask  # [B*num_gen, R]
+        eos_idx = torch.full((is_eos.size(0),), is_eos.size(1) - 1, dtype=torch.long, device=args.device)
+        eos_idx[is_eos.any(dim=1)] = is_eos.int().argmax(dim=1)[is_eos.any(dim=1)]
+        completion_mask = ((torch.arange(is_eos.size(1), device=args.device).expand(is_eos.size(0), -1) <= eos_idx.unsqueeze(1)) & completion_pad_mask).int()  # [B*num_gen, R]
+
+        # KL estimate per token: exp(d) - d - 1 with d = log p_ref - log p_model. It is always >= 0 and is 0 when the
+        # model and the reference agree (the 'k3' estimator).
+        kl_div = ref_per_token_logps - per_token_logps
+        per_token_kl = torch.exp(kl_div) - kl_div - 1  # [B*num_gen, R]
+        # ratio = p_now / p_at_sampling for each token; it is 1.0 on the first update after sampling.
+        ratio = torch.exp(per_token_logps - old_per_token_logps)  # [B*num_gen, R]
+        # CISPO (default): weight each token's log-prob by its advantage and by the ratio clamped from above (and
+        # detached), so no token's gradient is ever thrown away, only capped.
+        if args.loss_type == "cispo":
+            clamped_ratio = torch.clamp(ratio, max=args.epsilon_high).detach()
+            per_token_loss = -(clamped_ratio * advantages.unsqueeze(1) * per_token_logps - args.beta * per_token_kl)
+        # GRPO: PPO-style clipped objective. Clipping the ratio to [1-eps, 1+eps] stops one update from moving the
+        # probability of a token too far.
+        else:
+            clipped_ratio = torch.clamp(ratio, 1 - args.epsilon, 1 + args.epsilon)
+            per_token_loss1 = ratio * advantages.unsqueeze(1)
+            per_token_loss2 = clipped_ratio * advantages.unsqueeze(1)
+            per_token_loss = -(torch.min(per_token_loss1, per_token_loss2) - args.beta * per_token_kl)
+        # Average over each answer's own tokens, then over answers. Minimising this loss maximises advantage-weighted
+        # log-prob.
+        policy_loss = ((per_token_loss * completion_mask).sum(dim=1) / completion_mask.sum(dim=1).clamp(min=1)).mean()
+        loss = (policy_loss + aux_loss) / args.accumulation_steps  # scalar
+        loss.backward()
+
+        if step % args.accumulation_steps == 0 or step == iters:
+            if args.grad_clip > 0:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
+            optimizer.step()
+            # The scheduler sets the learning rate (cosine decay) after every optimizer step.
+            scheduler.step()
+            optimizer.zero_grad()
+
+        if step % args.log_interval == 0 or step == iters:
+            policy_loss_val = loss.item() * args.accumulation_steps
+            current_aux_loss = aux_loss.item()
+            avg_reward_val = rewards.mean().item()
+            avg_len_val = completion_mask.sum(dim=1).float().mean().item()
+            kl_ref_val = ((ref_per_token_logps - per_token_logps) * completion_mask).sum().item() / max(completion_mask.sum().item(), 1)
+            advantages_mean_val = advantages.mean().item()
+            advantages_std_val = advantages.std().item()
+            current_lr = optimizer.param_groups[0]['lr']
+
+            Logger(f'Epoch:[{epoch + 1}/{args.epochs}]({step}/{iters}), '
+                   f'Reward: {avg_reward_val:.4f}, KL_ref: {kl_ref_val:.4f}, '
+                   f'Adv Std: {advantages_std_val:.4f}, Adv Mean: {advantages_mean_val:.4f}, '
+                   f'Actor Loss: {policy_loss_val:.4f}, Avg Response Len: {avg_len_val:.2f}, Learning Rate: {current_lr:.8f}')
+
+            if wandb and is_main_process():
+                wandb.log({
+                    "reward": avg_reward_val,
+                    "kl_ref": kl_ref_val,
+                    "advantages_std": advantages_std_val,
+                    "advantages_mean": advantages_mean_val,
+                    "policy_loss": policy_loss_val,
+                    "avg_response_len": avg_len_val,
+                    "learning_rate": current_lr
+                }, step=epoch * iters + step)
+
+        if (step % args.save_interval == 0 or step == iters) and is_main_process():
+            model.eval()
+            moe_suffix = '_moe' if lm_config.use_moe else ''
+            ckp = f'{args.save_dir}/{args.save_weight}_{lm_config.hidden_size}{moe_suffix}.pth'
+            raw_model = model.module if isinstance(model, DistributedDataParallel) else model
+            raw_model = getattr(raw_model, '_orig_mod', raw_model)
+            state_dict = raw_model.state_dict()
+            torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)
+            lm_checkpoint(lm_config, weight=args.save_weight, model=model, optimizer=optimizer, 
+                         epoch=epoch, step=step, wandb=wandb, save_dir='checkpoints/llm', scheduler=scheduler)
+            model.train()
+            del state_dict
+
+        # Give the rollout engine the new weights so the next answers come from the updated model.
+        if step % args.save_interval == 0 or step == iters: rollout_engine.update_policy(model)
+
+        del prompt_inputs, outputs, completion_ids, per_token_logps, ref_per_token_logps
+        del completions, rewards, grouped_rewards, mean_r, std_r, advantages, completion_mask, completion_pad_mask, prompt_lens, logp_pos
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="DeuModels GRPO (Group Relative Policy Optimization)")
+    parser.add_argument("--save_dir", type=str, default="out/llm", help="Model save directory")
+    parser.add_argument('--save_weight', default='grpo', type=str, help="Prefix of saved weights")
+    parser.add_argument("--epochs", type=int, default=1, help="Number of epochs")
+    parser.add_argument("--batch_size", type=int, default=2, help="batch size")
+    parser.add_argument("--learning_rate", type=float, default=3e-7, help="Initial learning rate")
+    parser.add_argument("--device", type=str, default="cuda:0" if torch.cuda.is_available() else "cpu", help="Training device")
+    parser.add_argument("--dtype", type=str, default="bfloat16", help="Mixed precision type")
+    parser.add_argument("--num_workers", type=int, default=0 if os.name == 'nt' else 8, help="Number of data loader workers")
+    parser.add_argument("--accumulation_steps", type=int, default=1, help="Gradient accumulation steps")
+    parser.add_argument("--grad_clip", type=float, default=1.0, help="Gradient clipping threshold")
+    parser.add_argument("--log_interval", type=int, default=1, help="Logging interval")
+    parser.add_argument("--save_interval", type=int, default=10, help="Model save interval")
+    parser.add_argument('--hidden_size', default=768, type=int, help="Hidden size")
+    parser.add_argument('--num_hidden_layers', default=8, type=int, help="Number of hidden layers")
+    parser.add_argument('--use_moe', default=0, type=int, choices=[0, 1], help="Use MoE architecture (0=no, 1=yes)")
+    parser.add_argument('--max_seq_len', default=768, type=int, help="Prompt max length")
+    parser.add_argument("--max_gen_len", type=int, default=1024, help="Max generation length")
+    parser.add_argument("--data_path", type=str, default="dataset/llm/rlaif_en.jsonl", help="RLAIF data path")
+    parser.add_argument("--num_generations", type=int, default=6, help="Samples generated per prompt")
+    parser.add_argument("--beta", type=float, default=0.1, help="KL penalty coefficient")
+    parser.add_argument("--loss_type", type=str, default="cispo", choices=["grpo", "cispo"], help="loss type")
+    parser.add_argument("--epsilon", type=float, default=0.2, help="GRPO's PPO clip epsilon")
+    parser.add_argument("--epsilon_high", type=float, default=5.0, help="epsilon upper bound")
+    parser.add_argument('--from_weight', default='full_sft', type=str, help="Weights to train from")
+    parser.add_argument("--reward_model_path", type=str, default="internlm2-1_8b-reward", help="Reward model path")
+    parser.add_argument('--from_resume', default=0, type=int, choices=[0, 1], help="Auto-detect & resume training (0=no, 1=yes)")
+    parser.add_argument("--use_wandb", action="store_true", help="Use wandb")
+    # ---- monitoring (trainer/train_monitor.py): TensorBoard curves, view all projects with (from llm/): tensorboard --logdir logs/tensorboard ----
+    parser.add_argument("--use_tb", default=1, type=int, choices=[0, 1], help="Log to TensorBoard under --tb_dir (0=no, 1=yes)")
+    parser.add_argument("--tb_dir", type=str, default="logs/tensorboard/llm", help="TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)")
+    parser.add_argument("--wandb_project", type=str, default="DeuModels-GRPO", help="wandb project name")
+    parser.add_argument("--use_compile", default=0, type=int, choices=[0, 1], help="Use torch.compile acceleration (0=no, 1=yes)")
+    parser.add_argument("--debug_mode", action="store_true", help="Print debug samples during training")
+    parser.add_argument("--debug_interval", type=int, default=20, help="debug mode: print a sample every N steps")
+    parser.add_argument("--thinking_ratio", type=float, default=0.9, help="Probability of enabling thinking (0.0~1.0)")
+    parser.add_argument("--rollout_engine", type=str, default="torch", choices=["torch", "sglang"], help="rollout engine type")
+    parser.add_argument("--sglang_base_url", type=str, default="http://localhost:8998", help="SGLang server URL")
+    parser.add_argument("--sglang_model_path", type=str, default="model", help="SGLang tokenizer path")
+    parser.add_argument("--sglang_shared_path", type=str, default="./sglang_ckpt_grpo", help="SGLang shared storage path")
+    args = parser.parse_args()
+
+    # ========== 1. Init environment and random seed ==========
+    local_rank = init_distributed_mode()
+    if dist.is_initialized(): args.device = f"cuda:{local_rank}"
+    setup_seed(42 + (dist.get_rank() if dist.is_initialized() else 0))
+    
+    # ========== 2. Configure dirs, model params, check ckp ==========
+    os.makedirs(args.save_dir, exist_ok=True)
+    lm_config = DeuConfig(hidden_size=args.hidden_size, num_hidden_layers=args.num_hidden_layers,
+                               max_seq_len=args.max_seq_len + args.max_gen_len, use_moe=bool(args.use_moe))
+    ckp_data = lm_checkpoint(lm_config, weight=args.save_weight, save_dir='checkpoints/llm') if args.from_resume==1 else None
+    
+    # ========== 3. Set up mixed precision ==========
+    device_type = "cuda" if torch.device(args.device).type == "cuda" else "cpu"
+    args.dtype = resolve_dtype(args.dtype, args.device)
+    dtype = torch.bfloat16 if args.dtype == "bfloat16" else torch.float16
+    autocast_ctx = nullcontext() if device_type == "cpu" else torch.cuda.amp.autocast(dtype=dtype)
+    
+    # ========== 4. Configure wandb ==========
+    wandb = None
+    if args.use_wandb and is_main_process():
+        import swanlab as wandb
+        wandb_id = ckp_data.get('wandb_id') if ckp_data else None
+        resume = 'must' if wandb_id else None
+        wandb_run_name = f"DeuModels-GRPO-Epoch-{args.epochs}-BS-{args.batch_size}-LR-{args.learning_rate}"
+        wandb.init(project=args.wandb_project, name=wandb_run_name, id=wandb_id, resume=resume)
+    # ========== 4b. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/; also forwards to SwanLab ==========
+    # From here on "wandb" is the TrainMonitor: every existing "if wandb: wandb.log(...)" now writes to TensorBoard.
+    if is_main_process() and (args.use_tb or wandb is not None):
+        wandb = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data), swanlab=wandb, tensorboard=bool(args.use_tb))
+    
+    # ========== 5. Init model and data ==========
+    base_weight = args.from_weight
+    # Policy model
+    model, tokenizer = init_model(lm_config, base_weight, device=args.device)
+    # Reference model
+    ref_model, _ = init_model(lm_config, base_weight, device=args.device)
+    ref_model = ref_model.eval().requires_grad_(False)
+    # Reward model
+    reward_model = LMForRewardModel(args.reward_model_path, device=args.device, dtype=torch.float16)
+    # Rollout engine (pluggable, only does policy inference)
+    rollout_engine = create_rollout_engine(
+        engine_type=args.rollout_engine,
+        policy_model=model,
+        tokenizer=tokenizer,
+        device=args.device,
+        autocast_ctx=autocast_ctx,
+        sglang_base_url=args.sglang_base_url,
+        sglang_model_path=args.sglang_model_path,
+        sglang_shared_path=args.sglang_shared_path,
+    )
+    # Data and optimizer
+    train_ds = RLAIFDataset(args.data_path, tokenizer, max_length=lm_config.max_seq_len, thinking_ratio=args.thinking_ratio)
+    train_sampler = DistributedSampler(train_ds) if dist.is_initialized() else None
+    optimizer = optim.AdamW(model.parameters(), lr=args.learning_rate)
+    loader_for_count = DataLoader(train_ds, batch_size=args.batch_size, sampler=train_sampler)
+    iters = len(loader_for_count)
+    total_optimizer_steps = math.ceil(iters / args.accumulation_steps) * args.epochs
+    scheduler = CosineAnnealingLR(optimizer, T_max=total_optimizer_steps, eta_min=args.learning_rate / 10)
+    
+    # ========== 6. Restore state from ckp ==========
+    start_epoch, start_step = 0, 0
+    if ckp_data:
+        model.load_state_dict(ckp_data['model'])
+        optimizer.load_state_dict(ckp_data['optimizer'])
+        scheduler.load_state_dict(ckp_data['scheduler'])
+        start_epoch = ckp_data['epoch']
+        start_step = ckp_data.get('step', 0)
+    
+    # ========== 7. Compile and distributed wrapping ==========
+    if args.use_compile == 1:
+        model = torch.compile(model)
+        Logger('torch.compile enabled')
+    if dist.is_initialized():
+        # Same as train_ppo: RoPE buffers are identical across ranks, broadcasting every step is wasteful
+        model = DistributedDataParallel(model, device_ids=[local_rank], broadcast_buffers=False)
+    rollout_engine.update_policy(model)
+    
+    # ========== 8. Start training ==========
+    for epoch in range(start_epoch, args.epochs):
+        train_sampler and train_sampler.set_epoch(epoch)
+        setup_seed(42 + epoch); indices = torch.randperm(len(train_ds)).tolist()
+        skip = start_step if (epoch == start_epoch and start_step > 0) else 0
+        batch_sampler = SkipBatchSampler(train_sampler or indices, args.batch_size, skip)
+        loader = DataLoader(train_ds, batch_sampler=batch_sampler, num_workers=args.num_workers, pin_memory=True)
+        if skip > 0: 
+            Logger(f'Epoch [{epoch + 1}/{args.epochs}]: skipping first {start_step} steps, starting from step {start_step + 1}')
+            grpo_train_epoch(epoch, loader, len(loader) + skip, rollout_engine, ref_model, reward_model, start_step, wandb, use_sglang = (args.rollout_engine == "sglang"))
+        else:
+            grpo_train_epoch(epoch, loader, len(loader), rollout_engine, ref_model, reward_model, 0, wandb, use_sglang = (args.rollout_engine == "sglang"))
+    
+    # ========== 9. Clean up distributed processes ==========
+    if dist.is_initialized():
+        dist.barrier()
+        dist.destroy_process_group()

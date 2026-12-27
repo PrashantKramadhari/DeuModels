@@ -1,0 +1,35 @@
+# Code and docs only. Data, weights and caches move with transfer/make_transfer.sh, not with git.
+
+# trained weights, resume states, evaluation output
+out/
+checkpoints/
+eval_out/
+*.pth
+*.safetensors
+*.bin
+*.pt
+
+# datasets (the .py loaders and the dataset notes stay in git)
+dataset/**/*.jsonl
+dataset/**/*.parquet
+dataset/**/*.json
+dataset/vision/eval_images/
+dataset/omni/eval_omni/
+
+# downloaded models (frozen encoders, reward model)
+model/pretrained/
+internlm2-1_8b-reward/
+
+# logs and TensorBoard runs
+logs/
+
+# archives, caches, environments
+*.zip
+*.tar
+*.tar.gz
+.hf_datasets_cache/
+.venv-deumodels/
+__pycache__/
+*.pyc
+.cache/
+*.tmp
