@@ -61,13 +61,3 @@ class DeuConfig(PretrainedConfig):
         self.norm_topk_prob = kwargs.get("norm_topk_prob", True)
         # Weight of the load-balancing loss that stops the router from sending every token to the same expert.
         self.router_aux_loss_coef = kwargs.get("router_aux_loss_coef", 5e-4)
-
-# #########################################################################################################
-#                                     DeuModels Model
-# #########################################################################################################
-# RMSNorm rescales each token's vector to unit root-mean-square, then multiplies by a learned per-channel weight.
-# Cheaper than LayerNorm (no mean subtraction) and keeps activations at a stable size through deep networks.
-#   y = weight * x / sqrt(mean(x^2) + eps)
-#   example (4 channels, weight = 1): x = [2, -2, 2, -2] -> mean(x^2) = 4 -> rms = 2 -> y = [1, -1, 1, -1]
-# The residual stream keeps growing as layers add to it; normalising the INPUT of every sub-layer means each
-# sub-layer always sees numbers of a familiar size.
