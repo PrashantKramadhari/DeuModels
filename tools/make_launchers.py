@@ -12,7 +12,7 @@ Each stage is one script with its default arguments. Extra arguments you type af
 so they override the defaults (argparse keeps the last value of a flag).
 """
 import json
-import os
+import os, re
 import shlex
 import stat
 
@@ -200,12 +200,124 @@ def write_shell(mode):
     print('wrote', path)
 
 
+# ---- Debug entries (VS Code "Run and Debug") --------------------------------------------------------------------
+# A debug run trains on a tiny copy of its data (dataset/<mode>/debug/, made by tools/make_debug_data.py) with small
+# batches, a log line every step and data loading in the main process (so breakpoints in the dataset code work).
+# Only flags the script really has are added, read from its argparse lines.
+DEBUG_SETTINGS = ['--epochs', '1', '--batch_size', '2', '--accumulation_steps', '1', '--num_workers', '0',
+                  '--log_interval', '1', '--save_interval', '10', '--eval_interval', '10', '--eval_batches', '2',
+                  '--use_tb', '0',
+                  # RL stages: 2 answers per question, short answers
+                  '--num_generations', '2', '--max_gen_len', '64']
+# On/off switches (no value), added when the script has them: RL trainers then print each answer and its reward.
+DEBUG_SWITCHES = ['--debug_mode']
+DEBUG_SETTINGS += ['--debug_interval', '1']
+DEBUG_EVAL = {('llm', 'bench'): ['--limit', '20', '--tasks', 'arc_easy'],
+              ('llm', 'val'): ['--max_samples', '20'],
+              ('llm', 'toolcall-test'): ['--limit_heldout', '5'],
+              ('llm', 'chat'): ['--max_new_tokens', '64'],
+              ('vision', 'eval'): ['--max_new_tokens', '64'], ('vision', 'moe-eval'): ['--max_new_tokens', '64'],
+              ('omni', 'eval'): ['--max_new_tokens', '64'], ('omni', 'moe-eval'): ['--max_new_tokens', '64']}
+
+
+def script_flags(script):
+    src = open(os.path.join(ROOT, script), encoding='utf-8').read()
+    return set(re.findall(r"""add_argument\(\s*['"](--[a-z_]+)['"]""", src)), src
+
+
+def script_default(src, flag):
+    m = re.search(r"""add_argument\(\s*['"]%s['"][^)]*?default\s*=\s*['"]([^'"]*)['"]""" % re.escape(flag), src)
+    return m.group(1) if m else ''
+
+
+def arg_value(args, flag):
+    return args[args.index(flag) + 1] if flag in args else None
+
+
+def debug_path(path):
+    """dataset/llm/sft_en.jsonl -> dataset/llm/debug/sft_en.jsonl"""
+    return os.path.join(os.path.dirname(path), 'debug', os.path.basename(path))
+
+
+def training_stages():
+    for mode in STAGES:
+        for name, script, args, desc in STAGES[mode]:
+            if script.startswith('trainer/') and 'tokenizer' not in script:
+                yield mode, name, script, args
+
+
+def stage_data(script, args):
+    """The training file and (if given) validation file this stage reads."""
+    flags, src = script_flags(script)
+    data = arg_value(args, '--data_path') or script_default(src, '--data_path')
+    return data, arg_value(args, '--val_data_path')
+
+
+def debug_data_files():
+    files = []
+    for mode, name, script, args in training_stages():
+        for f in stage_data(script, args):
+            if f and f not in files:
+                files.append(f)
+    return files
+
+
+def debug_args(script, args):
+    flags, src = script_flags(script)
+    out = []
+    for i in range(0, len(DEBUG_SETTINGS), 2):
+        if DEBUG_SETTINGS[i] in flags:
+            out += DEBUG_SETTINGS[i:i + 2]
+    out += [f for f in DEBUG_SWITCHES if f in flags]
+    data, val = stage_data(script, args)
+    if data and '--data_path' in flags:
+        out += ['--data_path', debug_path(data)]
+    if val and '--val_data_path' in flags:
+        out += ['--val_data_path', debug_path(val)]
+    return out
+
+
+VENV_PY = '${workspaceFolder}/.venv-deumodels/bin/python'   # made by transfer/setup_uv.sh
+DEBUG_TASK = 'DeuModels: make debug data'
+
+
+def vscode_tasks():
+    # Runs before every training debug entry; makes only the tiny data files that are missing, so it costs a
+    # moment the first time and nothing afterwards.
+    return {'version': '2.0.0', 'tasks': [{
+        'label': DEBUG_TASK, 'type': 'process', 'command': VENV_PY,
+        'args': ['tools/make_debug_data.py', '--if_missing'], 'options': {'cwd': '${workspaceFolder}'},
+        'presentation': {'reveal': 'silent', 'panel': 'shared'}, 'problemMatcher': []}]}
+
+
+def vscode_settings():
+    return {'python.defaultInterpreterPath': VENV_PY,
+            'python.analysis.extraPaths': ['${workspaceFolder}'],
+            'files.exclude': {'**/__pycache__': True}}
+
+
 def vscode_configs():
+    # Debugging must never replace real weights: every TRAINING entry saves to debug_out/<mode>/ under a debug_ name
+    # (and its resume state to checkpoints/<mode>/debug_*), while it still reads its starting weights from out/.
+    # Evaluation entries only read weights, so they run as they are.
     configs = []
     for mode in STAGES:
         for name, script, args, desc in STAGES[mode]:
+            label = f'{mode.upper()} · {name}'
+            pre = None
+            if script.startswith('trainer/') and 'tokenizer' not in script:
+                tag = 'debug_' + name.replace('-', '_')
+                name_flag = '--lora_name' if script.endswith('train_lora.py') else '--save_weight'
+                args = args + debug_args(script, args) + ['--save_dir', f'debug_out/{mode}', name_flag, tag]
+                label += f'  (debug: tiny data, saves debug_out/{mode}/{tag}_*)'
+                pre = DEBUG_TASK
+            elif (mode, name) in DEBUG_EVAL:
+                args = args + DEBUG_EVAL[(mode, name)]
+                label += '  (debug: few samples)'
             configs.append({
-                'name': f'{mode.upper()} · {name}',
+                'name': label,
+                'python': VENV_PY,
+                'presentation': {'group': mode.upper(), 'order': len(configs) + 1},
                 'type': 'debugpy',
                 'request': 'launch',
                 'program': f'${{workspaceFolder}}/{script}',
@@ -214,6 +326,7 @@ def vscode_configs():
                 'console': 'integratedTerminal',
                 'justMyCode': False,
                 'env': {'HF_DATASETS_CACHE': '${workspaceFolder}/.hf_datasets_cache'},
+                **({'preLaunchTask': pre} if pre else {}),
             })
     return {'version': '0.2.0', 'configurations': configs}
 
@@ -221,11 +334,21 @@ def vscode_configs():
 def write_vscode():
     d = os.path.join(ROOT, '.vscode')
     os.makedirs(d, exist_ok=True)
-    path = os.path.join(d, 'launch.json')
-    with open(path, 'w', encoding='utf-8') as f:
-        json.dump(vscode_configs(), f, indent=2, ensure_ascii=False)
-        f.write('\n')
-    print('wrote', path)
+    for fname, content in (('launch.json', vscode_configs()), ('tasks.json', vscode_tasks())):
+        path = os.path.join(d, fname)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(content, f, indent=2, ensure_ascii=False)
+            f.write('\n')
+        print('wrote', path)
+    # settings.json may hold the user's own settings: create it once, then only add missing keys.
+    path = os.path.join(d, 'settings.json')
+    cur = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
+    merged = {**vscode_settings(), **cur}
+    if merged != cur:
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(merged, f, indent=2, ensure_ascii=False)
+            f.write('\n')
+        print('wrote', path)
 
 
 if __name__ == '__main__':

@@ -125,11 +125,13 @@ python data_pipeline/make_toolsft_mix.py           # tool + chat mix for tool-sf
 ```bash
 python tools/make_launchers.py       # after changing a stage: rewrites launch_*.sh and .vscode/launch.json
 python tools/make_commands_help.py   # rewrites the appendix below
+python tools/make_debug_data.py      # tiny data for the VS Code debug entries (dataset/<mode>/debug/)
 bash transfer/make_transfer.sh <dir> # copy the project to another PC
 .venv-deumodels/bin/tensorboard --logdir logs/tensorboard
 ```
-In VS Code, `Run and Debug` lists every launcher stage. Those entries use the full profile, so on a small GPU add the
-smaller flags from RUNBOOK_work_pc.md yourself.
+In VS Code, `Run and Debug` lists every launcher stage, set up for stepping through the code: training entries use
+tiny data (made automatically before the first run) and save only to `debug_out/<mode>/debug_*`, so
+debugging never replaces real weights; evaluation entries use a few samples. See EXAMPLES.md, section 12.
 
 ---------------------------------------------------------------------------------------------------
 ## Appendix: full `--help` of every script

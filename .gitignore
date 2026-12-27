@@ -37,3 +37,4 @@ __pycache__/
 # kept on this PC only, not in git
 download_all.sh
 cloud/
+debug_out/

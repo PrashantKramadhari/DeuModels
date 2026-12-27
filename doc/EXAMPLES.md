@@ -15,6 +15,7 @@ Contents:
 9. [Check and compare models](#9-check-and-compare-models)
 10. [Talk to a model](#10-talk-to-a-model)
 11. [Bring results back from another PC](#11-bring-results-back-from-another-pc)
+12. [Debug and learn: step through the code in VS Code](#12-debug-and-learn-step-through-the-code-in-vs-code)
 
 ---
 
@@ -242,3 +243,60 @@ eval_out/                                         evaluation results (leave out 
 ```
 
 Put them in the same folders here. Nothing else needs to change: every command finds them by name.
+
+## 12. Debug and learn: step through the code in VS Code
+
+VS Code's **Run and Debug** panel lists every stage (from `.vscode/launch.json`). The entries are set up for
+learning, not for real training:
+
+| Entry | What it does differently from the launcher |
+|---|---|
+| training stages, e.g. `LLM · sft (debug: ...)` | trains on 64 rows from `dataset/<mode>/debug/`, batch size 2, one epoch, a log line every step, a save every 10 steps, validation on 16 rows every 10 steps, data loading in the main process |
+| `LLM · bench`, `val`, `toolcall-test` | 20 questions / 20 samples / 5 held-out questions |
+| `chat`, `VISION · eval`, `OMNI · eval` | answers cut at 64 tokens |
+
+**Debugging never touches your real weights.** Every training entry still *starts* from the real weights in
+`out/<mode>/`, but it *saves* to `debug_out/<mode>/debug_<stage>_768.pth` (resume state:
+`checkpoints/<mode>/debug_*`). Delete `debug_out/` whenever you like.
+
+Everything works from VS Code alone, with no terminal step:
+
+- **Open the `DeuModels` folder** in VS Code (File → Open Folder), with the Python extension installed. The project
+  settings (`.vscode/settings.json`) select `.venv-deumodels` as the interpreter, and every entry names it too.
+- **The tiny data makes itself.** Before a training entry starts, the task *DeuModels: make debug data* writes
+  any missing file of `dataset/<mode>/debug/` (64 rows from the start of each real file, about 3 MB in all).
+  The first time takes a few seconds; afterwards it is instant. To rebuild it, delete `dataset/*/debug/`.
+- **The list is grouped** by LLM, VISION and OMNI, in training order.
+
+For example, to see how one SFT step works:
+
+1. Open `trainer/llm/train_full_sft.py` and set a breakpoint (click left of the line number) on the line
+   `res = model(input_ids, labels=labels)` inside `train_epoch`.
+2. Run and Debug → `LLM · sft (debug: ...)` → F5. It stops at the breakpoint after a few seconds.
+3. In the Debug Console look at the batch: `input_ids.shape`, `tokenizer.decode(input_ids[0])`,
+   `(labels[0] != -100).sum()` (how many tokens are learned in this sample).
+4. F11 steps *into* `model(...)`: `model/llm.py` → `model/layers/layers.py`. The comments there give the
+   equation of each part (RMSNorm, RoPE, attention, SwiGLU, MoE); compare them with the tensors, e.g.
+   `x.shape`, `scores.shape` in `Attention.forward`.
+5. F10 steps over a line, Shift+F11 returns to the caller, F5 runs to the next breakpoint.
+
+Good places for a breakpoint:
+
+| To see | Where |
+|---|---|
+| how a chat sample becomes tokens and labels | `dataset/llm/lm_dataset.py`, `SFTDataset.__getitem__` |
+| one attention layer | `model/layers/layers.py`, `Attention.forward` |
+| which expert the router picks (MoE stages) | `model/layers/layers.py`, `MOEFeedForward.forward`, after `topk_idx` |
+| the DPO loss | `trainer/llm/train_dpo.py`, `dpo_loss` |
+| GRPO advantages from rewards | `trainer/llm/train_grpo.py`, after `advantages = ...` |
+| how an image enters the model | `model/vision.py`, where image features replace the `<|image_pad|>` tokens |
+
+Notes:
+
+- The debug entries use the full-size settings otherwise; on a 10 GB card the RL and MoE omni entries may be
+  tight. The `moe-*` vision and omni entries need `out/llm/full_sft_768_moe.pth` (train `llm` `moe-sft` first).
+- The same settings work from the terminal: copy the `args` of an entry in `.vscode/launch.json`, e.g.
+  `python trainer/llm/train_full_sft.py --epochs 1 --batch_size 2 ... --save_dir debug_out/llm --save_weight debug_sft`.
+- After changing a stage in `tools/make_launchers.py`, run `python tools/make_launchers.py` to rewrite the entries
+  (`.vscode/launch.json`, `tasks.json`; your own `settings.json` entries are kept).
+- The tiny data can also be made by hand: `python tools/make_debug_data.py` (`--rows 16` for even fewer).

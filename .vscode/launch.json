@@ -2,65 +2,192 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "LLM · pretrain",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/trainer/llm/train_pretrain.py",
-      "args": [],
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "justMyCode": false,
-      "env": {
-        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
-    },
-    {
-      "name": "LLM · sft",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/trainer/llm/train_full_sft.py",
-      "args": [],
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "justMyCode": false,
-      "env": {
-        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
-    },
-    {
-      "name": "LLM · moe-pretrain",
+      "name": "LLM · pretrain  (debug: tiny data, saves debug_out/llm/debug_pretrain_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 1
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/llm/train_pretrain.py",
       "args": [
-        "--use_moe",
-        "1"
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/pretrain_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_pretrain"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "LLM · moe-sft",
+      "name": "LLM · sft  (debug: tiny data, saves debug_out/llm/debug_sft_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 2
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/llm/train_full_sft.py",
       "args": [
-        "--use_moe",
-        "1"
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/sft_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_sft"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "LLM · tool-sft",
+      "name": "LLM · moe-pretrain  (debug: tiny data, saves debug_out/llm/debug_moe_pretrain_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 3
+      },
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_pretrain.py",
+      "args": [
+        "--use_moe",
+        "1",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/pretrain_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_moe_pretrain"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      },
+      "preLaunchTask": "DeuModels: make debug data"
+    },
+    {
+      "name": "LLM · moe-sft  (debug: tiny data, saves debug_out/llm/debug_moe_sft_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 4
+      },
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_full_sft.py",
+      "args": [
+        "--use_moe",
+        "1",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/sft_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_moe_sft"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      },
+      "preLaunchTask": "DeuModels: make debug data"
+    },
+    {
+      "name": "LLM · tool-sft  (debug: tiny data, saves debug_out/llm/debug_tool_sft_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 5
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/llm/train_full_sft.py",
@@ -84,111 +211,362 @@
         "--eval_interval",
         "200",
         "--save_interval",
-        "500"
+        "500",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/toolsft_mix_en.jsonl",
+        "--val_data_path",
+        "dataset/llm/debug/toolcall_en_val.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_tool_sft"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "LLM · dpo",
+      "name": "LLM · dpo  (debug: tiny data, saves debug_out/llm/debug_dpo_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 6
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/llm/train_dpo.py",
-      "args": [],
+      "args": [
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/dpo_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_dpo"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "LLM · lora",
+      "name": "LLM · lora  (debug: tiny data, saves debug_out/llm/debug_lora_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 7
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/llm/train_lora.py",
-      "args": [],
+      "args": [
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/lora_medical_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--lora_name",
+        "debug_lora"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "LLM · agent-rl",
+      "name": "LLM · agent-rl  (debug: tiny data, saves debug_out/llm/debug_agent_rl_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 8
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/llm/train_agent.py",
       "args": [
         "--from_weight",
-        "toolsft"
+        "toolsft",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--use_tb",
+        "0",
+        "--num_generations",
+        "2",
+        "--max_gen_len",
+        "64",
+        "--debug_interval",
+        "1",
+        "--debug_mode",
+        "--data_path",
+        "dataset/llm/debug/agent_rl_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_agent_rl"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "LLM · grpo",
+      "name": "LLM · grpo  (debug: tiny data, saves debug_out/llm/debug_grpo_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 9
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/llm/train_grpo.py",
-      "args": [],
+      "args": [
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--use_tb",
+        "0",
+        "--num_generations",
+        "2",
+        "--max_gen_len",
+        "64",
+        "--debug_interval",
+        "1",
+        "--debug_mode",
+        "--data_path",
+        "dataset/llm/debug/rlaif_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_grpo"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "LLM · ppo",
+      "name": "LLM · ppo  (debug: tiny data, saves debug_out/llm/debug_ppo_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 10
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/llm/train_ppo.py",
-      "args": [],
+      "args": [
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--use_tb",
+        "0",
+        "--max_gen_len",
+        "64",
+        "--debug_interval",
+        "1",
+        "--debug_mode",
+        "--data_path",
+        "dataset/llm/debug/rlaif_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_ppo"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "LLM · distill",
+      "name": "LLM · distill  (debug: tiny data, saves debug_out/llm/debug_distill_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 11
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/llm/train_distillation.py",
-      "args": [],
+      "args": [
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/sft_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_distill"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "LLM · dllm",
+      "name": "LLM · dllm  (debug: tiny data, saves debug_out/llm/debug_dllm_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 12
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/llm/train_dllm.py",
-      "args": [],
+      "args": [
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/sft_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_dllm"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "LLM · bench",
+      "name": "LLM · bench  (debug: few samples)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 13
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/llm/eval_bench.py",
@@ -196,7 +574,11 @@
         "--save_dir",
         "out/llm",
         "--weight",
-        "full_sft"
+        "full_sft",
+        "--limit",
+        "20",
+        "--tasks",
+        "arc_easy"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
@@ -206,11 +588,19 @@
       }
     },
     {
-      "name": "LLM · toolcall-test",
+      "name": "LLM · toolcall-test  (debug: few samples)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 14
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/data_pipeline/measure_toolcall.py",
-      "args": [],
+      "args": [
+        "--limit_heldout",
+        "5"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
@@ -219,11 +609,19 @@
       }
     },
     {
-      "name": "LLM · val",
+      "name": "LLM · val  (debug: few samples)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 15
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/llm/eval_val.py",
-      "args": [],
+      "args": [
+        "--max_samples",
+        "20"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
@@ -232,11 +630,19 @@
       }
     },
     {
-      "name": "LLM · chat",
+      "name": "LLM · chat  (debug: few samples)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 16
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/llm/eval_llm.py",
-      "args": [],
+      "args": [
+        "--max_new_tokens",
+        "64"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
@@ -245,37 +651,107 @@
       }
     },
     {
-      "name": "VISION · pretrain",
+      "name": "VISION · pretrain  (debug: tiny data, saves debug_out/vision/debug_pretrain_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "VISION",
+        "order": 17
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/vision/train_pretrain_vlm.py",
-      "args": [],
+      "args": [
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/vision/debug/pretrain_i2t_en.parquet",
+        "--save_dir",
+        "debug_out/vision",
+        "--save_weight",
+        "debug_pretrain"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "VISION · sft",
+      "name": "VISION · sft  (debug: tiny data, saves debug_out/vision/debug_sft_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "VISION",
+        "order": 18
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/vision/train_sft_vlm.py",
-      "args": [],
+      "args": [
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/vision/debug/sft_i2t_en.parquet",
+        "--save_dir",
+        "debug_out/vision",
+        "--save_weight",
+        "debug_sft"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "VISION · eval",
+      "name": "VISION · eval  (debug: few samples)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "VISION",
+        "order": 19
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/vision/eval_vlm.py",
-      "args": [],
+      "args": [
+        "--max_new_tokens",
+        "64"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
@@ -285,6 +761,11 @@
     },
     {
       "name": "VISION · convert",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "VISION",
+        "order": 20
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/vision/convert_vlm.py",
@@ -297,45 +778,112 @@
       }
     },
     {
-      "name": "VISION · moe-pretrain",
+      "name": "VISION · moe-pretrain  (debug: tiny data, saves debug_out/vision/debug_moe_pretrain_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "VISION",
+        "order": 21
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/vision/train_pretrain_vlm.py",
       "args": [
         "--use_moe",
-        "1"
+        "1",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/vision/debug/pretrain_i2t_en.parquet",
+        "--save_dir",
+        "debug_out/vision",
+        "--save_weight",
+        "debug_moe_pretrain"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "VISION · moe-sft",
+      "name": "VISION · moe-sft  (debug: tiny data, saves debug_out/vision/debug_moe_sft_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "VISION",
+        "order": 22
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/vision/train_sft_vlm.py",
       "args": [
         "--use_moe",
-        "1"
+        "1",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/vision/debug/sft_i2t_en.parquet",
+        "--save_dir",
+        "debug_out/vision",
+        "--save_weight",
+        "debug_moe_sft"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "VISION · moe-eval",
+      "name": "VISION · moe-eval  (debug: few samples)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "VISION",
+        "order": 23
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/vision/eval_vlm.py",
       "args": [
         "--use_moe",
-        "1"
+        "1",
+        "--max_new_tokens",
+        "64"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
@@ -345,7 +893,12 @@
       }
     },
     {
-      "name": "OMNI · t2a",
+      "name": "OMNI · t2a  (debug: tiny data, saves debug_out/omni/debug_t2a_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "OMNI",
+        "order": 24
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/omni/train_sft_omni.py",
@@ -365,17 +918,47 @@
         "--from_dir",
         "out/llm",
         "--save_weight",
-        "sft_t2a"
+        "sft_t2a",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/omni/debug/sft_t2a_mini.parquet",
+        "--save_dir",
+        "debug_out/omni",
+        "--save_weight",
+        "debug_t2a"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "OMNI · a2a-proj",
+      "name": "OMNI · a2a-proj  (debug: tiny data, saves debug_out/omni/debug_a2a_proj_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "OMNI",
+        "order": 25
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/omni/train_sft_omni.py",
@@ -397,17 +980,47 @@
         "--from_dir",
         "out/omni",
         "--save_weight",
-        "sft_a2a_proj"
+        "sft_a2a_proj",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/omni/debug/sft_a2a_mini.parquet",
+        "--save_dir",
+        "debug_out/omni",
+        "--save_weight",
+        "debug_a2a_proj"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "OMNI · a2a",
+      "name": "OMNI · a2a  (debug: tiny data, saves debug_out/omni/debug_a2a_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "OMNI",
+        "order": 26
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/omni/train_sft_omni.py",
@@ -427,7 +1040,53 @@
         "--from_dir",
         "out/omni",
         "--save_weight",
-        "sft_omni"
+        "sft_omni",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/omni/debug/sft_a2a_mini.parquet",
+        "--save_dir",
+        "debug_out/omni",
+        "--save_weight",
+        "debug_a2a"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      },
+      "preLaunchTask": "DeuModels: make debug data"
+    },
+    {
+      "name": "OMNI · eval  (debug: few samples)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "OMNI",
+        "order": 27
+      },
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/omni/eval_omni.py",
+      "args": [
+        "--max_new_tokens",
+        "64"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
@@ -437,20 +1096,12 @@
       }
     },
     {
-      "name": "OMNI · eval",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/scripts/omni/eval_omni.py",
-      "args": [],
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "justMyCode": false,
-      "env": {
-        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
-    },
-    {
       "name": "OMNI · convert",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "OMNI",
+        "order": 28
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/omni/convert_omni.py",
@@ -463,7 +1114,12 @@
       }
     },
     {
-      "name": "OMNI · moe-t2a",
+      "name": "OMNI · moe-t2a  (debug: tiny data, saves debug_out/omni/debug_moe_t2a_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "OMNI",
+        "order": 29
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/omni/train_sft_omni.py",
@@ -485,17 +1141,47 @@
         "--save_weight",
         "sft_t2a",
         "--use_moe",
-        "1"
+        "1",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/omni/debug/sft_t2a_mini.parquet",
+        "--save_dir",
+        "debug_out/omni",
+        "--save_weight",
+        "debug_moe_t2a"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "OMNI · moe-a2a-proj",
+      "name": "OMNI · moe-a2a-proj  (debug: tiny data, saves debug_out/omni/debug_moe_a2a_proj_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "OMNI",
+        "order": 30
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/omni/train_sft_omni.py",
@@ -519,17 +1205,47 @@
         "--save_weight",
         "sft_a2a_proj",
         "--use_moe",
-        "1"
+        "1",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/omni/debug/sft_a2a_mini.parquet",
+        "--save_dir",
+        "debug_out/omni",
+        "--save_weight",
+        "debug_moe_a2a_proj"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "OMNI · moe-a2a",
+      "name": "OMNI · moe-a2a  (debug: tiny data, saves debug_out/omni/debug_moe_a2a_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "OMNI",
+        "order": 31
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/trainer/omni/train_sft_omni.py",
@@ -551,23 +1267,55 @@
         "--save_weight",
         "sft_omni",
         "--use_moe",
-        "1"
+        "1",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/omni/debug/sft_a2a_mini.parquet",
+        "--save_dir",
+        "debug_out/omni",
+        "--save_weight",
+        "debug_moe_a2a"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": false,
       "env": {
         "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
-      }
+      },
+      "preLaunchTask": "DeuModels: make debug data"
     },
     {
-      "name": "OMNI · moe-eval",
+      "name": "OMNI · moe-eval  (debug: few samples)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "OMNI",
+        "order": 32
+      },
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/scripts/omni/eval_omni.py",
       "args": [
         "--use_moe",
-        "1"
+        "1",
+        "--max_new_tokens",
+        "64"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",

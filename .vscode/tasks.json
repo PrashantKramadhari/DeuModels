@@ -1,0 +1,22 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "DeuModels: make debug data",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "args": [
+        "tools/make_debug_data.py",
+        "--if_missing"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    }
+  ]
+}
