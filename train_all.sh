@@ -62,10 +62,10 @@ resume_file() {
 # check every name before starting anything, so a typo does not fail hours into the run
 for s in $STAGES; do
   mode=${s%%:*}; stage=${s#*:}
-  if [ "$mode" = "$s" ] || [ ! -x "./launch_$mode.sh" ]; then echo "bad stage '$s': use mode:stage, e.g. llm:moe-sft"; exit 2; fi
-  if ! "./launch_$mode.sh" list | grep -qE "^  $stage "; then echo "unknown stage '$stage' for $mode (see ./launch_$mode.sh list)"; exit 2; fi
+  if [ "$mode" = "$s" ] || [ ! -f "launch_$mode.sh" ]; then echo "bad stage '$s': use mode:stage, e.g. llm:moe-sft"; exit 2; fi
+  if ! bash "launch_$mode.sh" list | grep -qE "^  $stage "; then echo "unknown stage '$stage' for $mode (see ./launch_$mode.sh list)"; exit 2; fi
 done
-"./launch_llm.sh" list | sed -n 2p
+bash launch_llm.sh list | sed -n 2p
 echo "[$(date '+%F %T')] stages: $STAGES"
 
 for s in $STAGES; do
@@ -76,7 +76,7 @@ for s in $STAGES; do
   date '+%F %T' > "logs/done/$tag.started"
   echo "[$(date '+%F %T')] START $s ${resume[*]:+(continuing from $rf)}  log: $log"
   # shellcheck disable=SC2086
-  if "./launch_$mode.sh" "$stage" ${resume[@]+"${resume[@]}"} ${ARGS:-} >> "$log" 2>&1; then
+  if bash "launch_$mode.sh" "$stage" ${resume[@]+"${resume[@]}"} ${ARGS:-} >> "$log" 2>&1; then
     date '+%F %T' > "logs/done/$tag"; rm -f "logs/done/$tag.started"
     echo "[$(date '+%F %T')] DONE  $s"
   else

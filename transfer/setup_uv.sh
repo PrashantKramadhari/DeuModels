@@ -16,12 +16,17 @@ export PATH="$HOME/.local/bin:$PATH"
 [ -x .venv-deumodels/bin/python ] || uv venv --python 3.11 .venv-deumodels
 VENV_PY="$ROOT/.venv-deumodels/bin/python"
 
+# a download that fails on a network hiccup is retried (twice, 20 s apart) before the script gives up;
+# running the whole script again afterwards also works: it only installs what is still missing
+retry() { local n; for n in 1 2 3; do "$@" && return 0; [ $n -lt 3 ] && { echo "== download failed, retrying in 20 s ($n/2)"; sleep 20; }; done
+          echo "== still failing: check the internet connection, then run this script again"; return 1; }
+
 # 3. torch first, from the CUDA 12.4 index (same build as the trained models)
-uv pip install --python "$VENV_PY" torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 \
+retry uv pip install --python "$VENV_PY" torch==2.6.0 torchvision==0.21.0 torchaudio==2.6.0 \
   --index-url https://download.pytorch.org/whl/cu124
 
 # 4. everything else; constraints.txt stops any package from replacing torch
-uv pip install --python "$VENV_PY" -r requirements_all.txt tensorboard==2.22.0 lm_eval==0.4.13 \
+retry uv pip install --python "$VENV_PY" -r requirements_all.txt tensorboard==2.22.0 lm_eval==0.4.13 \
   -c transfer/constraints.txt
 
 # 5. check
