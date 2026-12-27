@@ -99,7 +99,8 @@ These numbers were measured on this PC. Your results should match to within abou
 
 ## 5. Train
 
-Every stage is one command. The defaults fit a 10 GB GPU, and extra flags override them. **A stage overwrites a
+Every stage is one command. The launcher picks batch sizes for the GPU (below), and extra flags override them.
+Worked examples for everyday tasks are in [EXAMPLES.md](EXAMPLES.md). **A stage overwrites a
 weight file of the same name.** To keep the delivered weights, add `--save_weight <new_name>` and point the next
 stage at it with `--from_weight <new_name>`.
 
@@ -139,6 +140,8 @@ Peak memory measured here with the small profile, so on 48 GB every stage has pl
 | omni t2a / a2a-proj / a2a | 7.2 / 5.9 / 6.4 GB |
 | moe-pretrain / moe-sft / distill | 7.5 / 7.9 / 7.9 GB |
 | agent-rl / grpo / ppo (with the 1.8B reward model loaded) | 7.9 / 8.7 / 7.9 GB |
+| vision moe-pretrain | 5.2 GB |
+| omni moe-t2a (315M MoE omni model, batch 4) | 9.8 GB: nearly full, batch 8 runs out of memory |
 
 ### The stages still to do, all at once
 
@@ -176,6 +179,21 @@ The same stages one by one, if you'd rather watch each:
    few hundred steps.
 4. **GRPO / PPO** (optional): `./launch_llm.sh grpo` and `./launch_llm.sh ppo` write `out/llm/grpo_768.pth` and
    `out/llm/ppo_actor_768.pth`.
+
+### Optional: vision and omni on the MoE model
+
+Once `llm:moe-sft` has finished (`out/llm/full_sft_768_moe.pth` exists), the vision and omni models can be trained
+on it as well. Their files get a `_moe` suffix, so the delivered vision and omni weights stay as they are.
+
+```bash
+DRY=1 STAGES=moe-all ./train_all.sh                               # the plan: 2 vision + 3 omni stages
+STAGES=moe-all nohup ./train_all.sh > logs/train_all.log 2>&1 &   # run them (or STAGES=vision-moe / omni-moe)
+./launch_vision.sh moe-eval                                       # afterwards: describe the test images
+./launch_omni.sh moe-eval --mode 0                                # spoken answers in eval_out/omni/output_audio
+```
+
+Results: `out/vision/pretrain_vlm_768_moe.pth`, `sft_vlm_768_moe.pth`, `out/omni/sft_t2a_768_moe.pth`,
+`sft_a2a_proj_768_moe.pth`, `sft_omni_768_moe.pth`.
 
 ### Re-training a stage that is already done
 

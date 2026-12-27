@@ -26,11 +26,15 @@ show() {
   echo "DeuModels omni model (speech + image + text). Usage: ./launch_omni.sh <stage> [args...]"
   echo "GPU: ${GPU_MB:-?} MB -> profile $DEU_GPU (DEU_GPU=small|full to change it)"
   echo
-  printf "  %-10s %s\n" t2a 'Stage 1, text in -> speech out: full_sft -> out/omni/sft_t2a_768.pth'
-  printf "  %-10s %s\n" a2a-proj 'Stage 2, speech in: trains the audio projector only; sft_t2a -> sft_a2a_proj'
-  printf "  %-10s %s\n" a2a 'Stage 3, speech in -> speech out, whole model: sft_a2a_proj -> sft_omni'
-  printf "  %-10s %s\n" eval 'Answer text and spoken test questions with speech, mp3s in eval_out/omni/output_audio (default sft_omni)'
-  printf "  %-10s %s\n" convert 'Convert sft_omni to transformers format in eval_out/omni/hf/ (for the web demos)'
+  printf "  %-14s %s\n" t2a 'Stage 1, text in -> speech out: full_sft -> out/omni/sft_t2a_768.pth'
+  printf "  %-14s %s\n" a2a-proj 'Stage 2, speech in: trains the audio projector only; sft_t2a -> sft_a2a_proj'
+  printf "  %-14s %s\n" a2a 'Stage 3, speech in -> speech out, whole model: sft_a2a_proj -> sft_omni'
+  printf "  %-14s %s\n" eval 'Answer text and spoken test questions with speech, mp3s in eval_out/omni/output_audio (default sft_omni)'
+  printf "  %-14s %s\n" convert 'Convert sft_omni to transformers format in eval_out/omni/hf/ (for the web demos)'
+  printf "  %-14s %s\n" moe-t2a 'MoE stage 1: full_sft_768_moe -> out/omni/sft_t2a_768_moe.pth'
+  printf "  %-14s %s\n" moe-a2a-proj 'MoE stage 2: sft_t2a_768_moe -> sft_a2a_proj_768_moe'
+  printf "  %-14s %s\n" moe-a2a 'MoE stage 3: sft_a2a_proj_768_moe -> sft_omni_768_moe'
+  printf "  %-14s %s\n" moe-eval 'Answer the test questions with the MoE omni model (default sft_omni_768_moe)'
 }
 
 if [ $# -eq 0 ] || [ "$1" = list ] || [ "$1" = -h ] || [ "$1" = --help ]; then
@@ -48,5 +52,12 @@ case "$stage" in
      exec "$PY" trainer/omni/train_sft_omni.py --data_path dataset/omni/sft_a2a_mini.parquet --epochs 1 --learning_rate 2e-5 --batch_size 16 --max_seq_len 768 --from_weight sft_a2a_proj --from_dir out/omni --save_weight sft_omni ${S[@]+"${S[@]}"} "$@" ;;
   eval) exec "$PY" scripts/omni/eval_omni.py "$@" ;;
   convert) exec "$PY" scripts/omni/convert_omni.py "$@" ;;
+  moe-t2a) S=(); [ "$DEU_GPU" = small ] && S=(--batch_size 4) && echo "small-GPU settings: --batch_size 4"
+     exec "$PY" trainer/omni/train_sft_omni.py --data_path dataset/omni/sft_t2a_mini.parquet --epochs 1 --learning_rate 5e-4 --batch_size 40 --max_seq_len 512 --from_weight full_sft --from_dir out/llm --save_weight sft_t2a --use_moe 1 ${S[@]+"${S[@]}"} "$@" ;;
+  moe-a2a-proj) S=(); [ "$DEU_GPU" = small ] && S=(--batch_size 8) && echo "small-GPU settings: --batch_size 8"
+     exec "$PY" trainer/omni/train_sft_omni.py --data_path dataset/omni/sft_a2a_mini.parquet --epochs 1 --learning_rate 5e-4 --batch_size 40 --max_seq_len 640 --mode audio_proj --from_weight sft_t2a --from_dir out/omni --save_weight sft_a2a_proj --use_moe 1 ${S[@]+"${S[@]}"} "$@" ;;
+  moe-a2a) S=(); [ "$DEU_GPU" = small ] && S=(--batch_size 4) && echo "small-GPU settings: --batch_size 4"
+     exec "$PY" trainer/omni/train_sft_omni.py --data_path dataset/omni/sft_a2a_mini.parquet --epochs 1 --learning_rate 2e-5 --batch_size 16 --max_seq_len 768 --from_weight sft_a2a_proj --from_dir out/omni --save_weight sft_omni --use_moe 1 ${S[@]+"${S[@]}"} "$@" ;;
+  moe-eval) exec "$PY" scripts/omni/eval_omni.py --use_moe 1 "$@" ;;
   *) echo "unknown stage: $stage"; echo; show; exit 2 ;;
 esac

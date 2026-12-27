@@ -10,6 +10,7 @@ DeuModels is the English-only version of three small models that share one 64M-p
 
 - To set it up on a new PC, follow [RUNBOOK_work_pc.md](RUNBOOK_work_pc.md).
 - For every command and flag, see [COMMANDS.md](COMMANDS.md).
+- For copy-paste recipes (resume, compare, try without overwriting, the MoE family), see [EXAMPLES.md](EXAMPLES.md).
 
 ## Project layout
 
@@ -60,9 +61,14 @@ llm:     pretrain -> sft -> dpo / lora / tool-sft -> agent-rl, grpo, ppo, dllm, 
          moe-pretrain -> moe-sft          (separate, larger model)
 vision:  out/llm/full_sft -> pretrain (projector only) -> sft
 omni:    out/llm/full_sft -> t2a -> a2a-proj (projector only) -> a2a
+
+MoE family (optional, _moe file names, after llm moe-sft):
+vision:  out/llm/full_sft_768_moe -> moe-pretrain -> moe-sft
+omni:    out/llm/full_sft_768_moe -> moe-t2a -> moe-a2a-proj -> moe-a2a
 ```
 
-Each stage has a launcher command. The defaults fit a 10 GB GPU (RTX 3080), and extra flags override them:
+Each stage has a launcher command. The launcher picks batch sizes for the GPU (the original recipe on 20 GB or more,
+smaller batches below that, tested on an RTX 3080 10 GB), and extra flags override them:
 `./launch_llm.sh sft --epochs 1 --save_weight sft_try`.
 
 ## English training data

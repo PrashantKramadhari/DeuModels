@@ -33,7 +33,11 @@ def init_omni_model(omni_config, from_weight='full_sft', tokenizer_path='model',
         moe_suffix = '_moe' if omni_config.use_moe else ''
         weight_path = f'{from_dir}/{from_weight}_{omni_config.hidden_size}{moe_suffix}.pth'
         if not os.path.exists(weight_path):
-            Logger(f'Weights not found, starting without them: {weight_path}')
+            # Training on silently would give a random model; only a resumed run may go on (its state has the weights).
+            if not from_resume:
+                raise FileNotFoundError(f'Weights not found: {weight_path} (train the earlier stage first, or check '
+                                        f'--from_weight / --from_dir; --from_weight none starts without weights)')
+            Logger(f'Weights not found, continuing from the resume state: {weight_path}')
         else:
             weights = torch.load(weight_path, map_location=device)
             param_shapes = {k: v.shape for k, v in model.named_parameters()}

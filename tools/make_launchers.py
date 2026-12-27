@@ -70,6 +70,14 @@ STAGES = {
          'Describe the test images in dataset/vision/eval_images (default sft_vlm)'),
         ('convert', 'scripts/vision/convert_vlm.py', [],
          'Convert sft_vlm to transformers format in eval_out/vision/hf/ (for the web demo)'),
+        # MoE variant: the same two stages on the MoE text model (needs out/llm/full_sft_768_moe.pth). The files get a
+        # _moe suffix, so the dense vision weights are not touched.
+        ('moe-pretrain', 'trainer/vision/train_pretrain_vlm.py', ['--use_moe', '1'],
+         'MoE stage 1: full_sft_768_moe -> out/vision/pretrain_vlm_768_moe.pth'),
+        ('moe-sft', 'trainer/vision/train_sft_vlm.py', ['--use_moe', '1'],
+         'MoE stage 2: pretrain_vlm_768_moe -> sft_vlm_768_moe'),
+        ('moe-eval', 'scripts/vision/eval_vlm.py', ['--use_moe', '1'],
+         'Describe the test images with the MoE vision model (default sft_vlm_768_moe)'),
     ],
     'omni': [
         ('t2a', 'trainer/omni/train_sft_omni.py',
@@ -93,6 +101,16 @@ STAGES = {
          'Convert sft_omni to transformers format in eval_out/omni/hf/ (for the web demos)'),
     ],
 }
+# Omni MoE variant: the three omni training stages with --use_moe 1 (needs out/llm/full_sft_768_moe.pth). Same data and
+# recipe; files get a _moe suffix (sft_t2a_768_moe.pth, ...), so the dense omni weights are not touched.
+_OMNI_MOE_DESC = {'t2a': 'MoE stage 1: full_sft_768_moe -> out/omni/sft_t2a_768_moe.pth',
+                  'a2a-proj': 'MoE stage 2: sft_t2a_768_moe -> sft_a2a_proj_768_moe',
+                  'a2a': 'MoE stage 3: sft_a2a_proj_768_moe -> sft_omni_768_moe'}
+STAGES['omni'] += [('moe-' + n, script, args + ['--use_moe', '1'], _OMNI_MOE_DESC[n])
+                   for n, script, args, _ in STAGES['omni'] if n in _OMNI_MOE_DESC]
+STAGES['omni'].append(('moe-eval', 'scripts/omni/eval_omni.py', ['--use_moe', '1'],
+                       'Answer the test questions with the MoE omni model (default sft_omni_768_moe)'))
+
 # Extra arguments for a GPU with less than 20 GB (measured on an RTX 3080 10 GB; the full recipe runs out of memory
 # there). They come after the stage's own arguments, so they win; arguments typed on the command line win over both.
 # The launcher picks the profile from nvidia-smi; DEU_GPU=small or DEU_GPU=full forces one.
@@ -108,6 +126,9 @@ SMALL_GPU = {
     ('omni', 't2a'): ['--batch_size', '8'],
     ('omni', 'a2a-proj'): ['--batch_size', '8'],
     ('omni', 'a2a'): ['--batch_size', '4'],
+    ('omni', 'moe-t2a'): ['--batch_size', '4'],   # 8 runs out of memory on 10 GB (315M MoE model + optimizer)
+    ('omni', 'moe-a2a-proj'): ['--batch_size', '8'],
+    ('omni', 'moe-a2a'): ['--batch_size', '4'],
 }
 MODE_TITLES = {LLM: 'LLM (text model)', 'vision': 'vision model (image + text)', 'omni': 'omni model (speech + image + text)'}
 

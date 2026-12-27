@@ -2,7 +2,8 @@
 
 Start everything from the project root. The easiest way is the launchers: one command per stage, with tested
 defaults. Every launcher command below maps to a plain `python <script>` call, and its flags are listed in the
-appendix.
+appendix. For worked examples (resume, try without overwriting, compare models, MoE family) see
+[EXAMPLES.md](EXAMPLES.md).
 
 ```bash
 ./launch_llm.sh list        # every stage of the text model
@@ -36,6 +37,7 @@ appendix.
 ./launch_llm.sh distill         # MoE teacher full_sft_768_moe -> dense student -> full_dist
 ./launch_llm.sh dllm            # diffusion LM from full_sft                    -> dllm
 nohup ./train_all.sh > logs/train_all.log 2>&1 &     # moe-pretrain, moe-sft, distill, agent-rl in a row (STAGES="mode:stage ..." for others)
+DRY=1 STAGES=moe-all ./train_all.sh                  # show a plan without starting it (groups: vision-moe, omni-moe, moe-all)
 python trainer/llm/train_tokenizer_en.py --install    # retrain the English tokenizer (never needed for normal training)
 ```
 Flags every trainer has:
@@ -79,6 +81,13 @@ python scripts/llm/chat_dllm.py                      # diffusion LM console chat
 ./launch_vision.sh convert      # -> eval_out/vision/hf/sft_vlm_768
 python scripts/vision/web_demo_vlm.py                # gradio UI over eval_out/vision/hf
 ```
+MoE variant, on the MoE text model `out/llm/full_sft_768_moe.pth` (files get a `_moe` suffix; the dense ones stay):
+```bash
+./launch_vision.sh moe-pretrain   # -> out/vision/pretrain_vlm_768_moe.pth
+./launch_vision.sh moe-sft        # -> sft_vlm_768_moe
+./launch_vision.sh moe-eval       # describe the test images with it
+STAGES=vision-moe nohup ./train_all.sh > logs/train_all.log 2>&1 &    # both training stages unattended
+```
 The first vision SFT run builds an Arrow cache of about 20 GB in `.hf_datasets_cache/`. This happens once.
 
 ## 3. Omni model (speech)
@@ -93,6 +102,14 @@ The first vision SFT run builds an Arrow cache of about 20 GB in `.hf_datasets_c
 ./launch_omni.sh convert        # -> eval_out/omni/hf/sft_omni_768
 python scripts/omni/web_demo_omni.py       # gradio UI on :8888
 python scripts/omni/webui/web_demo.py      # realtime voice web UI (flask) on :7860
+```
+MoE variant, on the MoE text model `out/llm/full_sft_768_moe.pth` (same data and recipe, `_moe` file names):
+```bash
+./launch_omni.sh moe-t2a          # -> out/omni/sft_t2a_768_moe.pth
+./launch_omni.sh moe-a2a-proj     # -> sft_a2a_proj_768_moe
+./launch_omni.sh moe-a2a          # -> sft_omni_768_moe
+./launch_omni.sh moe-eval --mode 0
+STAGES=omni-moe nohup ./train_all.sh > logs/train_all.log 2>&1 &      # the three training stages unattended
 ```
 
 ## 4. Data

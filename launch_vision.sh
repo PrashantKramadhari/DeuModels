@@ -26,10 +26,13 @@ show() {
   echo "DeuModels vision model (image + text). Usage: ./launch_vision.sh <stage> [args...]"
   echo "GPU: ${GPU_MB:-?} MB -> profile $DEU_GPU (DEU_GPU=small|full to change it)"
   echo
-  printf "  %-10s %s\n" pretrain 'Stage 1, image captions: trains the projector only; full_sft -> out/vision/pretrain_vlm_768.pth'
-  printf "  %-10s %s\n" sft 'Stage 2, image conversations: pretrain_vlm -> sft_vlm'
-  printf "  %-10s %s\n" eval 'Describe the test images in dataset/vision/eval_images (default sft_vlm)'
-  printf "  %-10s %s\n" convert 'Convert sft_vlm to transformers format in eval_out/vision/hf/ (for the web demo)'
+  printf "  %-14s %s\n" pretrain 'Stage 1, image captions: trains the projector only; full_sft -> out/vision/pretrain_vlm_768.pth'
+  printf "  %-14s %s\n" sft 'Stage 2, image conversations: pretrain_vlm -> sft_vlm'
+  printf "  %-14s %s\n" eval 'Describe the test images in dataset/vision/eval_images (default sft_vlm)'
+  printf "  %-14s %s\n" convert 'Convert sft_vlm to transformers format in eval_out/vision/hf/ (for the web demo)'
+  printf "  %-14s %s\n" moe-pretrain 'MoE stage 1: full_sft_768_moe -> out/vision/pretrain_vlm_768_moe.pth'
+  printf "  %-14s %s\n" moe-sft 'MoE stage 2: pretrain_vlm_768_moe -> sft_vlm_768_moe'
+  printf "  %-14s %s\n" moe-eval 'Describe the test images with the MoE vision model (default sft_vlm_768_moe)'
 }
 
 if [ $# -eq 0 ] || [ "$1" = list ] || [ "$1" = -h ] || [ "$1" = --help ]; then
@@ -43,5 +46,8 @@ case "$stage" in
   sft) exec "$PY" trainer/vision/train_sft_vlm.py "$@" ;;
   eval) exec "$PY" scripts/vision/eval_vlm.py "$@" ;;
   convert) exec "$PY" scripts/vision/convert_vlm.py "$@" ;;
+  moe-pretrain) exec "$PY" trainer/vision/train_pretrain_vlm.py --use_moe 1 "$@" ;;
+  moe-sft) exec "$PY" trainer/vision/train_sft_vlm.py --use_moe 1 "$@" ;;
+  moe-eval) exec "$PY" scripts/vision/eval_vlm.py --use_moe 1 "$@" ;;
   *) echo "unknown stage: $stage"; echo; show; exit 2 ;;
 esac
