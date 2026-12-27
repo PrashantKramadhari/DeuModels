@@ -13,7 +13,7 @@
 # Left out: .hf_datasets_cache/ (rebuilt on first use), checkpoints/ (resume states: only needed to continue an
 # interrupted run), eval_out/<mode>/hf/ (transformers copies, rebuilt by bench and the convert
 # scripts), the omni test mp3s (eval_out/omni/output_audio/), Python caches and the virtual environment (.venv-deumodels/, made by transfer/setup_uv.sh).
-# On the other PC follow RUNBOOK_work_pc.md.
+# On the other PC follow doc/RUNBOOK_work_pc.md.
 set -euo pipefail
 DEST=${1:?usage: make_transfer.sh <destination folder or .tar file>}
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -38,10 +38,10 @@ if [[ "$DEST" == *.tar ]]; then
     --exclude="$NAME/eval_out/omni/output_audio" --exclude="$NAME/.venv-deumodels" --exclude='__pycache__' --exclude='*.pyc' \
     --exclude='.cache' --exclude="$NAME/logs/*.log" --exclude="$NAME/logs/*.sh" --exclude="$NAME/logs/done" --exclude='*.tmp' \
     "$NAME"
-  echo "Wrote $DEST ($(du -h "$DEST" | cut -f1)). On the other PC:  tar -xf $(basename "$DEST")   then follow $NAME/RUNBOOK_work_pc.md"
+  echo "Wrote $DEST ($(du -h "$DEST" | cut -f1)). On the other PC:  tar -xf $(basename "$DEST")   then follow $NAME/doc/RUNBOOK_work_pc.md"
 else
   mkdir -p "$DEST"
   # -a keeps times/permissions where the target file system allows it; --partial resumes half-copied files
   rsync -a --partial --info=progress2 "${EXCLUDES[@]}" ./ "$DEST/" || rsync -rt --partial --info=progress2 "${EXCLUDES[@]}" ./ "$DEST/"
-  echo "Copied to $DEST ($(du -sh "$DEST" | cut -f1)). On the other PC follow $DEST/RUNBOOK_work_pc.md"
+  echo "Copied to $DEST ($(du -sh "$DEST" | cut -f1)). On the other PC follow $DEST/doc/RUNBOOK_work_pc.md"
 fi

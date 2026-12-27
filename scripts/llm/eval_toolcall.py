@@ -219,7 +219,7 @@ def main():
     parser.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu', type=str, help="Device")
     parser.add_argument('--api_base_url', default="http://localhost:11434/v1", type=str, help="OpenAI-compatible API base_url")
     parser.add_argument('--api_key', default='sk-123', type=str, help="OpenAI-compatible API api_key")
-    parser.add_argument('--api_model', default='jingyaogong/minimind-3:latest', type=str, help="API model name used in API requests")
+    parser.add_argument('--api_model', default='deumodels-llm-local:latest', type=str, help="API model name used in API requests")
     parser.add_argument('--stream', default=1, type=int, help="API mode: stream output (0=no, 1=yes)")
     args = parser.parse_args()
 

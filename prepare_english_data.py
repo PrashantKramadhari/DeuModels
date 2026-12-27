@@ -466,6 +466,7 @@ def stage_vlm(a):
         os.makedirs(os.path.dirname(pre), exist_ok=True)
         from huggingface_hub import hf_hub_download
         log('downloading pretrain_i2t.parquet (4.3 GB) ...')
+        # the original author's HuggingFace repository (real name, keep it)
         hf_hub_download('jingyaogong/minimind-v_dataset', 'pretrain_i2t.parquet', repo_type='dataset', local_dir=os.path.dirname(pre))
     filter_parquet(pre, os.path.join(VLM_DS, 'pretrain_i2t_en.parquet'))
 

@@ -18,6 +18,7 @@ Every path is relative to the project root, and every script can be started from
 ```
 launch_llm.sh  launch_vision.sh  launch_omni.sh   one command per training/eval stage (./launch_llm.sh list)
 train_all.sh                                       several stages in a row, unattended, resumable
+doc/                                               RUN_GUIDE.md (this file), RUNBOOK_work_pc.md, COMMANDS.md, dataset.md
 model/          llm.py vision.py omni.py dllm.py config.py lora.py   model code
 model/tokenizer*.json                              the English tokenizer (shared by all modes)
 model/pretrained/                                  frozen encoders: siglip2, SenseVoiceSmall, mimi, campplus, speaker, vad

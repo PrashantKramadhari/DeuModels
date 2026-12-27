@@ -33,3 +33,7 @@ __pycache__/
 *.pyc
 .cache/
 *.tmp
+
+# kept on this PC only, not in git
+download_all.sh
+cloud/

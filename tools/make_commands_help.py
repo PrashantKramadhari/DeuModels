@@ -1,4 +1,4 @@
-"""Rewrites the appendix of COMMANDS.md: the full --help text of every command-line script.
+"""Rewrites the appendix of doc/COMMANDS.md: the full --help text of every command-line script.
 
     python tools/make_commands_help.py
 
@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOC = os.path.join(ROOT, 'COMMANDS.md')
+DOC = os.path.join(ROOT, 'doc', 'COMMANDS.md')
 MARK = '## Appendix: full `--help` of every script'
 SCRIPTS = [
     'trainer/llm/train_pretrain.py', 'trainer/llm/train_full_sft.py', 'trainer/llm/train_dpo.py',
