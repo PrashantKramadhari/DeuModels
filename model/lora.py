@@ -7,6 +7,10 @@ from torch import optim, nn
 
 
 # Define the LoRA network structure
+# LoRA equation, for a frozen weight W [out x in] and an input x:
+#   y = W x + (α / r) · B A x                A: [r x in], B: [out x r], r = rank, α = lora_alpha (default α = r)
+# Only A and B are trained. B starts at zero, so at step 0 the adapted model equals the original one.
+# Trainable numbers per layer: r · (in + out) instead of in · out.
 class LoRA(nn.Module):
     def __init__(self, in_features, out_features, rank, lora_alpha=None):
         super().__init__()

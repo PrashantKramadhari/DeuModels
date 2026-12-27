@@ -317,6 +317,13 @@ def rl_train_epoch(epoch, loader, iters, rollout_engine, ref_model, reward_model
                     Logger(f"[DEBUG] gen[{i}][{j}] reward={rewards[idx].item():.4f}")
                     Logger('='*100)
 
+        # GRPO / CISPO equations. A prompt gets G answers (--num_generations); answer i has reward r_i and tokens t:
+        #   advantage:   A_i = (r_i - mean(r_1..r_G)) / (std(r_1..r_G) + 1e-4)        (one value for all its tokens)
+        #   ratio:       ρ_t = π_θ(token_t) / π_old(token_t)                           (1.0 on the first update)
+        #   KL penalty:  k_t = exp(d_t) - d_t - 1,  d_t = log π_ref(token_t) - log π_θ(token_t)   (>= 0)
+        #   GRPO:   ℓ_t = -( min(ρ_t A_i, clip(ρ_t, 1-ε, 1+ε) A_i) - β k_t )          ε = --epsilon (0.2)
+        #   CISPO:  ℓ_t = -( sg[min(ρ_t, ε_high)] · A_i · log π_θ(token_t) - β k_t )  ε_high = 5, sg = no gradient
+        #   loss = mean over answers of (mean over that answer's tokens of ℓ_t)       β = --beta (0.1)
         grouped_rewards = rewards.view(-1, args.num_generations)
         mean_r = grouped_rewards.mean(dim=1).repeat_interleave(args.num_generations)
         std_r = grouped_rewards.std(dim=1, unbiased=False).repeat_interleave(args.num_generations)

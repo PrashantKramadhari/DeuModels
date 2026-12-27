@@ -136,6 +136,14 @@ def ppo_train_epoch(epoch, loader, iters, rollout_engine, ref_model, actor_sched
             last_idx = resp_lengths - 1  # [B]
             token_rewards[torch.arange(B, device=args.device)[valid_resp], last_idx[valid_resp]] += rewards[valid_resp]  # add external reward at the last token
 
+            # PPO equations. The reward model's score R is given at the answer's last token; V = the critic's value.
+            #   TD error:   δ_t = r_t + γ V_{t+1} - V_t            r_t = R at the last token, else 0; V after the end = 0
+            #   GAE:        A_t = δ_t + γ λ A_{t+1}                 γ = --gamma (1.0), λ = --lam (0.95)
+            #   return:     G_t = A_t + V_t;  A_t is then normalised to mean 0, std 1 over the answer tokens
+            #   policy:     L_π = mean_t max(-A_t ρ_t, -A_t clip(ρ_t, 1-ε, 1+ε)) + β_KL · mean_t k_t
+            #               ρ_t = π_θ/π_old, ε = --clip_epsilon (0.2), k_t = exp(d) - d - 1 with d = log π_ref - log π_θ
+            #   value:      L_V = 0.5 · mean_t max((V_t - G_t)², (clip(V_t, V_old ± 0.2) - G_t)²)
+            #   total:      L = L_π + c_V · L_V                     c_V = --vf_coef (0.5), β_KL = --kl_coef (0.02)
             gen_len = old_resp_values.size(1); lastgaelam = torch.zeros(B, device=args.device); advs_rev = []
             for t in reversed(range(gen_len)):
                 nv = old_resp_values[:, t + 1] if t < gen_len - 1 else 0.0

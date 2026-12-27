@@ -5,6 +5,14 @@ from transformers import PreTrainedModel, GenerationMixin, PretrainedConfig
 from transformers.modeling_outputs import MoeCausalLMOutputWithPast
 from model.config import DeuConfig
 
+# RMSNorm: rescale a vector to unit root-mean-square, then multiply each channel by a learned gain.
+#
+#   RMS(x)     = sqrt( (1/d) * sum_{i=1..d} x_i^2  + eps )
+#   RMSNorm(x) = g ⊙ x / RMS(x)                      g = self.weight (d gains, start at 1), eps = 1e-5
+#
+# LayerNorm would compute g ⊙ (x - mean(x)) / std(x) + b; RMSNorm drops the mean and the bias b. It only fixes the
+# scale of the vector, which is what keeps activations stable from layer to layer.
+# Example, d = 4: x = [1, 2, 3, 4] -> mean of squares = 30/4 = 7.5 -> RMS = 2.739 -> x/RMS = [0.37, 0.73, 1.10, 1.46].
 class RMSNorm(torch.nn.Module):
     def __init__(self, dim: int, eps: float = 1e-5):
         super().__init__()
@@ -18,6 +26,20 @@ class RMSNorm(torch.nn.Module):
         # Computed in float32 for numerical stability, then cast back to the input dtype (bf16/fp16).
         return (self.weight * self.norm(x.float())).type_as(x)
 
+# RoPE equations. A head vector has D = 96 channels, paired as (i, i + D/2) for i = 0..D/2-1.
+#
+#   frequency of pair i:   θ_i = base^(-2i/D)                    base = rope_base = 1e6
+#   angle at position m:   φ_{m,i} = m · θ_i
+#   rotation of one pair:  [x'_i      ]   [cos φ  -sin φ] [x_i      ]
+#                          [x'_{i+D/2}] = [sin φ   cos φ] [x_{i+D/2}]
+#
+#   in vector form (what apply_rotary_pos_emb computes):  x' = x ⊙ cos(φ_m) + rotate_half(x) ⊙ sin(φ_m)
+#   with rotate_half([a, b]) = [-b, a] for the two halves a, b of x.
+#
+# YaRN (only when rope_scaling is set and the context is longer than the trained one): the slowest pairs are
+# slowed further by the stretch factor s, the fastest are left alone, with a linear ramp γ_i ∈ [0, 1] in between:
+#   θ'_i = θ_i · ((1 - γ_i) + γ_i / s)
+#
 # Rotary Position Embedding (RoPE) tables. Every pair of channels in a head is rotated by an angle that grows with
 # the token's position; channel pair i rotates at frequency 1 / base^(2i/dim). Returns cos and sin tables of shape
 # [end, dim] so attention can rotate queries and keys cheaply at any position.
@@ -63,6 +85,18 @@ def repeat_kv(x: torch.Tensor, n_rep: int) -> torch.Tensor:
     if n_rep == 1: return x
     return (x[:, :, :, None, :].expand(bs, slen, num_key_value_heads, n_rep, head_dim).reshape(bs, slen, num_key_value_heads * n_rep, head_dim))
 
+# Attention equations, for one head h and the token at position i (sizes for the default config):
+#
+#   q_i = RoPE_i( RMSNorm(W_q x_i) )            W_q: 768 -> 8 heads x 96   (QK-norm, then rotation)
+#   k_j = RoPE_j( RMSNorm(W_k x_j) )            W_k: 768 -> 4 heads x 96
+#   v_j = W_v x_j                               W_v: 768 -> 4 heads x 96
+#   s_ij = q_i · k_j / sqrt(D)                  D = 96; set to -inf for j > i (causal mask)
+#   a_ij = exp(s_ij) / sum_{j' <= i} exp(s_ij')  (softmax over the earlier tokens)
+#   o_i  = sum_{j <= i} a_ij v_j
+#   out_i = W_o [o_i(head 1); ...; o_i(head 8)]  W_o: 768 -> 768
+#
+# GQA: query head h uses key/value head floor(h / 2), so heads 0-1 share K/V head 0, heads 2-3 share head 1, ...
+#
 # Multi-head causal self-attention. For every token: build a query (what am I looking for), keys (what do I
 # contain) and values (what do I pass on) for all tokens, score query against every earlier key, softmax the scores
 # into weights, and take the weighted sum of values. 'Causal' = a token may only look at itself and earlier tokens.
@@ -144,6 +178,11 @@ class Attention(nn.Module):
         output = self.resid_dropout(self.o_proj(output))
         return output, past_kv
 
+# SwiGLU equations:
+#
+#   SiLU(z)     = z · σ(z) = z / (1 + e^-z)
+#   SwiGLU(x)   = W_down ( SiLU(W_gate x) ⊙ (W_up x) )      W_gate, W_up: 768 -> 2432,  W_down: 2432 -> 768
+#
 # SwiGLU feed-forward block: down( silu(gate(x)) * up(x) ). The gate branch decides, per channel, how much of the
 # up branch passes through. This is where most of the model's 'knowledge' parameters sit.
 #   x [B, T, 768] --gate_proj--> [B, T, 2432] --silu--+
@@ -163,6 +202,21 @@ class FeedForward(nn.Module):
     def forward(self, x):
         return self.down_proj(self.act_fn(self.gate_proj(x)) * self.up_proj(x))
 
+# MoE equations, for one token x with E experts (E = 4) and top-k routing (k = 1):
+#
+#   router probabilities:  p = softmax(W_r x)                 W_r: 768 -> E   (self.gate)
+#   chosen experts:        S = the k indices with the largest p_e
+#   output:                y = sum_{e in S} w_e · Expert_e(x)  Expert_e = one SwiGLU block
+#   weights:               k > 1: w_e = p_e / sum_{e' in S} p_e'
+#                          k = 1: w_e = 1 in the forward pass (straight-through: gradient as if w_e = p_e)
+#
+#   load-balancing loss over the N tokens of a batch:
+#     f_e = (1/N) · (number of tokens routed to e)            share of tokens expert e got
+#     P_e = (1/N) · sum_tokens p_e                             average router probability of e
+#     L_aux = α · E · sum_e f_e · P_e                          α = router_aux_loss_coef = 5e-4
+#   With perfectly even routing f_e = P_e = 1/E, so L_aux = α; it grows as routing becomes lopsided.
+#   The model's total loss is cross-entropy + L_aux summed over the layers.
+#
 # Mixture-of-Experts feed-forward. A router (self.gate) scores every expert for every token; each token is sent
 # only to its top-k experts and their outputs are mixed by the router weights.
 # Default (--use_moe 1): 4 experts, top-1. Each layer then holds 4 x 5.6M feed-forward weights, but every token
@@ -214,6 +268,10 @@ class MOEFeedForward(nn.Module):
             self.aux_loss = scores.new_zeros(1).squeeze()
         return y.view(batch_size, seq_len, hidden_dim)
 
+# Block equations (pre-norm residual), for the hidden states X of all tokens:
+#   H = X + Attention(RMSNorm(X))
+#   Y = H + FFN(RMSNorm(H))                      FFN = SwiGLU, or MoE with --use_moe 1
+#
 # One Transformer layer, 'pre-norm' style: normalise, transform, add the result back to the input (residual).
 # The residual path lets information and gradients pass straight through all 8 layers.
 #   h = x + Attention(RMSNorm(x))        "gather information from other tokens"

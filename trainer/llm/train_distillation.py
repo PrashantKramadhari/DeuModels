@@ -27,6 +27,12 @@ from trainer.common.train_monitor import TrainMonitor, token_accuracy, evaluate_
 warnings.filterwarnings('ignore')
 
 
+# Distillation equations, per answer token, with temperature τ (--temperature, 1.5) and weight α (--alpha, 0.5):
+#   p_T = softmax(z_teacher / τ)        q_S = softmax(z_student / τ)
+#   L_KD = τ² · KL(p_T || q_S) = τ² · sum_v p_T(v) · (log p_T(v) - log q_S(v))
+#   L    = α · L_CE + (1 - α) · L_KD     L_CE = cross-entropy against the real next token (+ MoE aux loss if any)
+# τ > 1 softens both distributions, so the student also learns which wrong tokens the teacher finds plausible.
+# The τ² factor keeps the gradient size independent of τ.
 def distillation_loss(student_logits, teacher_logits, temperature=1.0, reduction='batchmean'):
     if student_logits.size(0) == 0 and reduction == 'batchmean':
         return student_logits.sum() * 0.0

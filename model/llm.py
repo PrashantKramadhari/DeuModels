@@ -167,6 +167,10 @@ class DeuForCausalLM(PreTrainedModel, GenerationMixin):
         logits = self.lm_head(hidden_states[:, slice_indices, :])
         loss = None
         if labels is not None:
+            # Cross-entropy equation, over the set M of positions whose label is not -100:
+            #   p_t(v) = exp(z_t[v]) / sum_{v'} exp(z_t[v'])      z_t = logits at position t (6400 numbers)
+            #   loss   = -(1/|M|) · sum_{t in M} log p_t(token_{t+1})
+            #   perplexity = exp(loss)
             # Shift by one: the logits at position t predict the token at position t+1. Cross-entropy is averaged
             # over every label that is not -100. This single line is the whole training objective of pretraining
             # and SFT. Example, tokens [<s>, The, cat, sat]: inputs <s>,The,cat are scored against The,cat,sat.
@@ -191,7 +195,12 @@ class DeuForCausalLM(PreTrainedModel, GenerationMixin):
             past_len = past_key_values[0][0].shape[1] if past_key_values else 0
             outputs = self.forward(input_ids[:, past_len:], attention_mask, past_key_values, use_cache=use_cache, **kwargs)
             attention_mask = torch.cat([attention_mask, attention_mask.new_ones(attention_mask.shape[0], 1)], -1) if attention_mask is not None else None
-            # Temperature < 1 sharpens the distribution (safer), > 1 flattens it (more random).
+            # Sampling equations, applied in this order to the last position's logits z:
+            #   temperature T:      z <- z / T                 (T < 1 sharpens, T > 1 flattens the distribution)
+            #   repetition penalty r, for tokens already in the text:  z_v <- z_v / r if z_v > 0, else z_v · r
+            #   top-k:              keep the k largest z_v, set the rest to -inf
+            #   top-p:              keep the smallest set of most likely tokens whose probabilities sum to p
+            #   next token ~ softmax(z)
             logits = outputs.logits[:, -1] / temperature if do_sample else outputs.logits[:, -1]
             # Repetition penalty: make tokens that already appeared less likely.
             if repetition_penalty != 1.0:
