@@ -366,6 +366,8 @@
         "2",
         "--max_gen_len",
         "64",
+        "--max_total_len",
+        "768",
         "--debug_interval",
         "1",
         "--debug_mode",
@@ -578,7 +580,9 @@
         "--limit",
         "20",
         "--tasks",
-        "arc_easy"
+        "arc_easy",
+        "--results_dir",
+        "debug_out/llm"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
@@ -599,7 +603,9 @@
       "program": "${workspaceFolder}/data_pipeline/measure_toolcall.py",
       "args": [
         "--limit_heldout",
-        "5"
+        "5",
+        "--out_dir",
+        "debug_out/llm"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
@@ -620,7 +626,9 @@
       "program": "${workspaceFolder}/scripts/llm/eval_val.py",
       "args": [
         "--max_samples",
-        "20"
+        "20",
+        "--results_dir",
+        "debug_out/llm"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
@@ -1086,7 +1094,9 @@
       "program": "${workspaceFolder}/scripts/omni/eval_omni.py",
       "args": [
         "--max_new_tokens",
-        "64"
+        "64",
+        "--output_dir",
+        "debug_out/omni/output_audio/"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
@@ -1315,7 +1325,9 @@
         "--use_moe",
         "1",
         "--max_new_tokens",
-        "64"
+        "64",
+        "--output_dir",
+        "debug_out/omni/output_audio/"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",

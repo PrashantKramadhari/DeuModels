@@ -131,7 +131,9 @@ bash transfer/make_transfer.sh <dir> # copy the project to another PC
 ```
 In VS Code, `Run and Debug` lists every launcher stage, set up for stepping through the code: training entries use
 tiny data (made automatically before the first run) and save only to `debug_out/<mode>/debug_*`, so
-debugging never replaces real weights; evaluation entries use a few samples. See EXAMPLES.md, section 12.
+debugging never replaces real weights; evaluation entries use a few samples and also write to `debug_out/`.
+Clean up with `rm -rf debug_out checkpoints/*/debug_*` (the resume states are about 1 GB each). See EXAMPLES.md,
+section 12.
 
 ---------------------------------------------------------------------------------------------------
 ## Appendix: full `--help` of every script

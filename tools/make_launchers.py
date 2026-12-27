@@ -208,16 +208,21 @@ DEBUG_SETTINGS = ['--epochs', '1', '--batch_size', '2', '--accumulation_steps', 
                   '--log_interval', '1', '--save_interval', '10', '--eval_interval', '10', '--eval_batches', '2',
                   '--use_tb', '0',
                   # RL stages: 2 answers per question, short answers
-                  '--num_generations', '2', '--max_gen_len', '64']
+                  '--num_generations', '2', '--max_gen_len', '64',
+                  # agent RL: whole multi-turn conversation capped (default 2500 runs out of memory on 10 GB)
+                  '--max_total_len', '768']
 # On/off switches (no value), added when the script has them: RL trainers then print each answer and its reward.
 DEBUG_SWITCHES = ['--debug_mode']
 DEBUG_SETTINGS += ['--debug_interval', '1']
-DEBUG_EVAL = {('llm', 'bench'): ['--limit', '20', '--tasks', 'arc_easy'],
-              ('llm', 'val'): ['--max_samples', '20'],
-              ('llm', 'toolcall-test'): ['--limit_heldout', '5'],
+# Evaluation entries: few samples, and their results go to debug_out/<mode>/ so the real result files in
+# eval_out/ (bench_results.jsonl, val_results.jsonl, toolcall answers, omni mp3s) are never touched.
+DEBUG_EVAL = {('llm', 'bench'): ['--limit', '20', '--tasks', 'arc_easy', '--results_dir', 'debug_out/llm'],
+              ('llm', 'val'): ['--max_samples', '20', '--results_dir', 'debug_out/llm'],
+              ('llm', 'toolcall-test'): ['--limit_heldout', '5', '--out_dir', 'debug_out/llm'],
               ('llm', 'chat'): ['--max_new_tokens', '64'],
               ('vision', 'eval'): ['--max_new_tokens', '64'], ('vision', 'moe-eval'): ['--max_new_tokens', '64'],
-              ('omni', 'eval'): ['--max_new_tokens', '64'], ('omni', 'moe-eval'): ['--max_new_tokens', '64']}
+              ('omni', 'eval'): ['--max_new_tokens', '64', '--output_dir', 'debug_out/omni/output_audio/'],
+              ('omni', 'moe-eval'): ['--max_new_tokens', '64', '--output_dir', 'debug_out/omni/output_audio/']}
 
 
 def script_flags(script):

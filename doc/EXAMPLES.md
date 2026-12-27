@@ -257,7 +257,10 @@ learning, not for real training:
 
 **Debugging never touches your real weights.** Every training entry still *starts* from the real weights in
 `out/<mode>/`, but it *saves* to `debug_out/<mode>/debug_<stage>_768.pth` (resume state:
-`checkpoints/<mode>/debug_*`). Delete `debug_out/` whenever you like.
+`checkpoints/<mode>/debug_*`). The evaluation entries write their results (bench and val lines, tool-call
+answers, omni mp3s) to `debug_out/<mode>/` as well, so `eval_out/` keeps only real results.
+Delete `debug_out/` and `checkpoints/*/debug_*` whenever you like: the resume states hold the optimizer too
+(about 1 GB per stage, 14 GB after running every entry once).
 
 Everything works from VS Code alone, with no terminal step:
 
