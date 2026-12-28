@@ -59,7 +59,7 @@ Every stage prints where it reads from and writes to. For example `./launch_llm.
 
 ```bash
 DRY=1 ./train_all.sh                                   # show the plan, start nothing
-nohup ./train_all.sh > logs/train_all.log 2>&1 &       # default: llm moe-pretrain, moe-sft, distill, agent-rl
+nohup ./train_all.sh > logs/train_all.log 2>&1 &       # default: llm moe-pretrain, moe-sft, distill, agent-rl, then the kd group
 ```
 
 Choose the stages with `STAGES`, as `mode:stage` (the names from `list`):
@@ -73,7 +73,8 @@ Or a named group:
 
 | `STAGES=` | Runs |
 |---|---|
-| *(not set)* | `llm:moe-pretrain llm:moe-sft llm:distill llm:agent-rl` |
+| *(not set)* | `llm:moe-pretrain llm:moe-sft llm:distill llm:agent-rl` and then `kd` |
+| `kd` | `llm:mopd llm:mopd-reverse llm:self-distill llm:self-distill-reverse llm:distill-reverse` |
 | `vision-moe` | `vision:moe-pretrain vision:moe-sft` |
 | `omni-moe` | `omni:moe-t2a omni:moe-a2a-proj omni:moe-a2a` |
 | `moe-all` | both of the above |

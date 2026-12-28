@@ -6,7 +6,7 @@
 #   tail -f logs/train_<mode>_<stage>.log                   that stage's own output
 #
 # Default stages: the work still to do.
-#   llm:moe-pretrain llm:moe-sft llm:distill llm:agent-rl
+#   llm:moe-pretrain llm:moe-sft llm:distill llm:agent-rl, then the KL-direction experiments (STAGES=kd, below)
 # Choose others with STAGES (mode:stage, the same names as ./launch_<mode>.sh list), for example
 #   STAGES="llm:agent-rl" nohup ./train_all.sh > logs/train_all.log 2>&1 &
 #   STAGES="vision:pretrain vision:sft omni:t2a omni:a2a-proj omni:a2a" nohup ./train_all.sh > logs/train_all.log 2>&1 &
@@ -37,7 +37,7 @@ OMNI_ALL="omni:t2a omni:a2a-proj omni:a2a"
 VISION_MOE="vision:moe-pretrain vision:moe-sft"
 OMNI_MOE="omni:moe-t2a omni:moe-a2a-proj omni:moe-a2a"
 KD_ALL="llm:mopd llm:mopd-reverse llm:self-distill llm:self-distill-reverse llm:distill-reverse"
-STAGES=${STAGES:-"llm:moe-pretrain llm:moe-sft llm:distill llm:agent-rl"}
+STAGES=${STAGES:-"llm:moe-pretrain llm:moe-sft llm:distill llm:agent-rl $KD_ALL"}
 case "$STAGES" in
   llm) STAGES=$LLM_ALL ;;
   vision) STAGES=$VISION_ALL ;;

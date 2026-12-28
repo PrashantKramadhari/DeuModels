@@ -58,6 +58,7 @@ and checkpoints, which are never used here. `../cloud_results/` holds what the c
 
 ```
 llm:     pretrain -> sft -> dpo / lora / tool-sft -> agent-rl, grpo, ppo, dllm, distill
+         sft / tool-sft / lora -> mopd    (self-distill needs only sft)
          moe-pretrain -> moe-sft          (separate, larger model)
 vision:  out/llm/full_sft -> pretrain (projector only) -> sft
 omni:    out/llm/full_sft -> t2a -> a2a-proj (projector only) -> a2a

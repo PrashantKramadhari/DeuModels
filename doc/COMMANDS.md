@@ -35,9 +35,13 @@ appendix. For worked examples (resume, try without overwriting, compare models, 
 ./launch_llm.sh grpo            # GRPO/CISPO on rlaif_en                        -> grpo  (--loss_type grpo for plain GRPO)
 ./launch_llm.sh ppo             # PPO on rlaif_en                               -> ppo_actor
 ./launch_llm.sh distill         # MoE teacher full_sft_768_moe -> dense student -> full_dist
+./launch_llm.sh distill-reverse # same, with reverse KL(student || teacher)     -> full_dist_reverse
+./launch_llm.sh self-distill    # teacher = frozen copy of full_sft             -> self_dist  (also: self-distill-reverse)
+./launch_llm.sh mopd            # student writes, general/tool/medical teacher grades -> mopd  (also: mopd-reverse)
 ./launch_llm.sh dllm            # diffusion LM from full_sft                    -> dllm
-nohup ./train_all.sh > logs/train_all.log 2>&1 &     # moe-pretrain, moe-sft, distill, agent-rl in a row (STAGES="mode:stage ..." for others)
+nohup ./train_all.sh > logs/train_all.log 2>&1 &     # moe-pretrain, moe-sft, distill, agent-rl, then the kd group (STAGES="mode:stage ..." for others)
 DRY=1 STAGES=moe-all ./train_all.sh                  # show a plan without starting it (groups: vision-moe, omni-moe, moe-all)
+STAGES=kd ./train_all.sh                             # MOPD and self-distillation, forward and reverse KL, plus distill-reverse
 python trainer/llm/train_tokenizer_en.py --install    # retrain the English tokenizer (never needed for normal training)
 ```
 Flags every trainer has:
@@ -420,7 +424,7 @@ usage: train_distillation.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIG
                              [--teacher_num_layers TEACHER_NUM_LAYERS] [--student_use_moe {0,1}]
                              [--teacher_use_moe {0,1}] [--from_student_weight FROM_STUDENT_WEIGHT]
                              [--from_teacher_weight FROM_TEACHER_WEIGHT] [--from_resume {0,1}] [--alpha ALPHA]
-                             [--temperature TEMPERATURE] [--use_tb {0,1}] [--tb_dir TB_DIR]
+                             [--kl {forward,reverse}] [--temperature TEMPERATURE] [--use_tb {0,1}] [--tb_dir TB_DIR]
                              [--eval_interval EVAL_INTERVAL] [--eval_batches EVAL_BATCHES]
                              [--val_data_path VAL_DATA_PATH] [--use_compile {0,1}]
 
@@ -472,6 +476,8 @@ options:
                         Teacher weights
   --from_resume {0,1}   Auto-detect & resume training (0=no, 1=yes)
   --alpha ALPHA         CE loss weight, total loss=alpha*CE+(1-alpha)*KL
+  --kl {forward,reverse}
+                        KL direction: forward = KL(teacher||student), reverse = KL(student||teacher)
   --temperature TEMPERATURE
                         Distillation temperature (recommended 1.0-2.0)
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
@@ -483,6 +489,66 @@ options:
   --val_data_path VAL_DATA_PATH
                         Validation file; '' = <data_path>_val next to the training file, 'none' = off
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
+```
+</details>
+
+<details><summary><code>trainer/llm/train_mopd.py</code></summary>
+
+```
+usage: train_mopd.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIGHT] [--epochs EPOCHS]
+                     [--batch_size BATCH_SIZE] [--learning_rate LEARNING_RATE] [--temperature TEMPERATURE]
+                     [--kl {forward,reverse}] [--max_seq_len MAX_SEQ_LEN] [--max_gen_len MAX_GEN_LEN]
+                     [--grad_clip GRAD_CLIP] [--device DEVICE] [--dtype DTYPE] [--log_interval LOG_INTERVAL]
+                     [--save_interval SAVE_INTERVAL] [--general_data GENERAL_DATA] [--tool_data TOOL_DATA]
+                     [--medical_data MEDICAL_DATA] [--from_weight FROM_WEIGHT] [--general_teacher GENERAL_TEACHER]
+                     [--tool_teacher TOOL_TEACHER] [--medical_lora MEDICAL_LORA] [--use_tb {0,1}] [--tb_dir TB_DIR]
+                     [--debug_mode]
+
+DeuModels MOPD (multi-teacher on-policy distillation)
+
+options:
+  -h, --help            show this help message and exit
+  --save_dir SAVE_DIR   Model save directory
+  --save_weight SAVE_WEIGHT
+                        Prefix of saved weights
+  --epochs EPOCHS       Number of epochs
+  --batch_size BATCH_SIZE
+                        Prompts per step (all from one domain)
+  --learning_rate LEARNING_RATE
+                        Learning rate
+  --temperature TEMPERATURE
+                        Distillation temperature
+  --kl {forward,reverse}
+                        KL direction
+  --max_seq_len MAX_SEQ_LEN
+                        Prompt tokens kept
+  --max_gen_len MAX_GEN_LEN
+                        Longest answer the student writes
+  --grad_clip GRAD_CLIP
+                        Gradient clipping threshold
+  --device DEVICE       Training device
+  --dtype DTYPE         Mixed precision type
+  --log_interval LOG_INTERVAL
+                        Logging interval
+  --save_interval SAVE_INTERVAL
+                        Model save interval
+  --general_data GENERAL_DATA
+                        General prompts
+  --tool_data TOOL_DATA
+                        Tool prompts
+  --medical_data MEDICAL_DATA
+                        Medical prompts
+  --from_weight FROM_WEIGHT
+                        Student initial weights
+  --general_teacher GENERAL_TEACHER
+                        General teacher (also the LoRA base)
+  --tool_teacher TOOL_TEACHER
+                        Tool teacher
+  --medical_lora MEDICAL_LORA
+                        Medical LoRA file
+  --use_tb {0,1}        Log to TensorBoard under --tb_dir
+  --tb_dir TB_DIR       TensorBoard log folder
+  --debug_mode          Print each step's first prompt answer
 ```
 </details>
 

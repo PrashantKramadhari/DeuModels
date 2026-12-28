@@ -14,7 +14,7 @@ DOC = os.path.join(ROOT, 'doc', 'COMMANDS.md')
 MARK = '## Appendix: full `--help` of every script'
 SCRIPTS = [
     'trainer/llm/train_pretrain.py', 'trainer/llm/train_full_sft.py', 'trainer/llm/train_dpo.py',
-    'trainer/llm/train_lora.py', 'trainer/llm/train_distillation.py', 'trainer/llm/train_dllm.py',
+    'trainer/llm/train_lora.py', 'trainer/llm/train_distillation.py', 'trainer/llm/train_mopd.py', 'trainer/llm/train_dllm.py',
     'trainer/llm/train_grpo.py', 'trainer/llm/train_ppo.py', 'trainer/llm/train_agent.py',
     'trainer/llm/train_tokenizer_en.py',
     'trainer/vision/train_pretrain_vlm.py', 'trainer/vision/train_sft_vlm.py',

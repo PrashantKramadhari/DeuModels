@@ -146,7 +146,7 @@ Peak memory measured here with the small profile, so on 48 GB every stage has pl
 ### The stages still to do, all at once
 
 ```bash
-nohup ./train_all.sh > logs/train_all.log 2>&1 &     # moe-pretrain -> moe-sft -> distill -> agent-rl, one after another
+nohup ./train_all.sh > logs/train_all.log 2>&1 &     # moe-pretrain -> moe-sft -> distill -> agent-rl -> the kd stages, one after another
 tail -f logs/train_all.log                           # START / DONE per stage; each stage's output: logs/train_llm_<stage>.log
 ```
 
@@ -179,6 +179,25 @@ The same stages one by one, if you'd rather watch each:
    few hundred steps.
 4. **GRPO / PPO** (optional): `./launch_llm.sh grpo` and `./launch_llm.sh ppo` write `out/llm/grpo_768.pth` and
    `out/llm/ppo_actor_768.pth`.
+
+### Optional: KL-direction experiments (distillation, self-distillation, MOPD)
+
+These are part of the default `./train_all.sh` run. To run only them:
+
+```bash
+STAGES=kd nohup ./train_all.sh > logs/train_all.log 2>&1 &
+```
+
+The group runs `mopd`, `mopd-reverse`, `self-distill`, `self-distill-reverse` and `distill-reverse` (forward distillation is
+`llm:distill`). "Reverse" means `--kl reverse`: KL(student || teacher) instead of KL(teacher || student).
+
+- **Weights needed** in `out/llm/`: `full_sft_768.pth`, `toolsft_768.pth`, `lora_medical_768.pth`;
+  `distill-reverse` also needs `full_sft_768_moe.pth`.
+- **Data needed:** `sft_en.jsonl`, `toolsft_mix_en.jsonl`, `lora_medical_en.jsonl` in `dataset/llm/`.
+- **Time on an RTX 3080 10 GB:** about 5 h per MOPD stage and about 8 h per distillation stage (6 epochs).
+  `ARGS="--epochs 1"` shortens the distillation stages.
+- MOPD keeps batch 4 on any GPU; raise it with `--batch_size` on a larger card. It cannot resume: an interrupted
+  MOPD stage starts again.
 
 ### Optional: vision and omni on the MoE model
 
