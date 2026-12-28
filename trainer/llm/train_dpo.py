@@ -103,7 +103,7 @@ def evaluate_dpo(model, ref_model, loader, beta, max_batches=0):
     return {'loss': loss_sum / n, 'reward_acc': acc_sum / n, 'reward_margin': margin_sum / n, 'pairs': n} if n else {}
 
 
-def train_epoch(epoch, loader, iters, ref_model, lm_config, start_step=0, wandb=None, beta=0.1):
+def train_epoch(epoch, loader, iters, ref_model, lm_config, start_step=0, monitor=None, beta=0.1):
     start_time = time.time()
 
     for step, batch in enumerate(loader, start=start_step + 1):
@@ -157,13 +157,13 @@ def train_epoch(epoch, loader, iters, ref_model, lm_config, start_step=0, wandb=
             train_acc, train_margin = dpo_reward_stats(ref_log_probs, policy_log_probs, mask, beta)
             Logger(f'Epoch:[{epoch + 1}/{args.epochs}]({step}/{iters}), loss: {current_loss:.4f}, dpo_loss: {current_dpo_loss:.4f}, aux_loss: {current_aux_loss:.4f}, reward_acc: {train_acc:.4f}, learning_rate: {current_lr:.8f}, epoch_time: {eta_min:.3f}min')
             
-            if wandb: wandb.log({"loss": current_loss, "dpo_loss": current_dpo_loss, "aux_loss": current_aux_loss, "reward_acc": train_acc, "reward_margin": train_margin, "learning_rate": current_lr, "epoch_time": eta_min}, step=epoch * iters + step)
+            if monitor: monitor.log({"loss": current_loss, "dpo_loss": current_dpo_loss, "aux_loss": current_aux_loss, "reward_acc": train_acc, "reward_margin": train_margin, "learning_rate": current_lr, "epoch_time": eta_min}, step=epoch * iters + step)
 
         # Every eval_interval steps and at the end of the epoch: DPO loss and reward accuracy on held-out pairs.
         if val_loader is not None and (step % args.eval_interval == 0 or step == iters):
             val = evaluate_dpo(model, ref_model, val_loader, beta, args.eval_batches)
             Logger(f'  validation: dpo_loss {val["loss"]:.4f}, reward_acc {val["reward_acc"]:.4f}, margin {val["reward_margin"]:.4f} ({val["pairs"]:,} pairs)')
-            if wandb: wandb.log(val, step=epoch * iters + step, split='val')
+            if monitor: monitor.log(val, step=epoch * iters + step, split='val')
 
         if (step % args.save_interval == 0 or step == iters) and is_main_process():
             model.eval()
@@ -175,7 +175,7 @@ def train_epoch(epoch, loader, iters, ref_model, lm_config, start_step=0, wandb=
             # float32, not half: with the tiny DPO learning rate the weight changes are smaller than float16 can
             # store, so a half-precision file would be (almost) the unchanged SFT model.
             torch.save({k: v.float().cpu() for k, v in state_dict.items()}, ckp)
-            lm_checkpoint(lm_config, weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, wandb=wandb, save_dir='checkpoints/llm')
+            lm_checkpoint(lm_config, weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, save_dir='checkpoints/llm')
             model.train()
             del state_dict
 
@@ -209,14 +209,12 @@ if __name__ == "__main__":
     parser.add_argument('--from_resume', default=0, type=int, choices=[0, 1], help="Auto-detect & resume training (0=no, 1=yes)")
     # beta = 0.15: strength of the preference push versus staying close to the reference (see dpo_loss).
     parser.add_argument('--beta', default=0.15, type=float, help="DPO beta parameter")
-    parser.add_argument("--use_wandb", action="store_true", help="Use wandb")
     # ---- monitoring (trainer/train_monitor.py): TensorBoard curves, view all projects with (from llm/): tensorboard --logdir logs/tensorboard ----
     parser.add_argument("--use_tb", default=1, type=int, choices=[0, 1], help="Log to TensorBoard under --tb_dir (0=no, 1=yes)")
     parser.add_argument("--tb_dir", type=str, default="logs/tensorboard/llm", help="TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)")
     parser.add_argument("--eval_interval", type=int, default=500, help="Validate every N steps and at the end of each epoch; 0 = no validation")
     parser.add_argument("--eval_batches", type=int, default=50, help="Validation batches per evaluation (same rows every time); 0 = whole file")
     parser.add_argument("--val_data_path", type=str, default="", help="Validation file; '' = <data_path>_val next to the training file, 'none' = off")
-    parser.add_argument("--wandb_project", type=str, default="DeuModels-DPO", help="wandb project name")
     parser.add_argument("--use_compile", default=0, type=int, choices=[0, 1], help="Use torch.compile acceleration (0=no, 1=yes)")
     args = parser.parse_args()
 
@@ -236,18 +234,10 @@ if __name__ == "__main__":
     dtype = torch.bfloat16 if args.dtype == "bfloat16" else torch.float16
     autocast_ctx = nullcontext() if device_type == "cpu" else torch.cuda.amp.autocast(dtype=dtype)
     
-    # ========== 4. Configure wandb ==========
-    wandb = None
-    if args.use_wandb and is_main_process():
-        import swanlab as wandb
-        wandb_id = ckp_data.get('wandb_id') if ckp_data else None
-        resume = 'must' if wandb_id else None
-        wandb_run_name = f"DeuModels-DPO-Epoch-{args.epochs}-BatchSize-{args.batch_size}-LR-{args.learning_rate}"
-        wandb.init(project=args.wandb_project, name=wandb_run_name, id=wandb_id, resume=resume)
-    # ========== 4b. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/; also forwards to SwanLab ==========
-    # From here on "wandb" is the TrainMonitor: every existing "if wandb: wandb.log(...)" now writes to TensorBoard.
-    if is_main_process() and (args.use_tb or wandb is not None):
-        wandb = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data), swanlab=wandb, tensorboard=bool(args.use_tb))
+    # ========== 4. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/ ==========
+    monitor = None
+    if is_main_process() and args.use_tb:
+        monitor = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data))
     
     # ========== 5. Define model and reference model ==========
     model, tokenizer = init_model(lm_config, args.from_weight, device=args.device)
@@ -293,9 +283,9 @@ if __name__ == "__main__":
         loader = DataLoader(train_ds, batch_sampler=batch_sampler, num_workers=args.num_workers, pin_memory=True)
         if skip > 0: 
             Logger(f'Epoch [{epoch + 1}/{args.epochs}]: skipping first {start_step} steps, starting from step {start_step + 1}')
-            train_epoch(epoch, loader, len(loader) + skip, ref_model, lm_config, start_step, wandb, args.beta)
+            train_epoch(epoch, loader, len(loader) + skip, ref_model, lm_config, start_step, monitor, args.beta)
         else:
-            train_epoch(epoch, loader, len(loader), ref_model, lm_config, 0, wandb, args.beta)
+            train_epoch(epoch, loader, len(loader), ref_model, lm_config, 0, monitor, args.beta)
     
     # ========== 9. Clean up distributed processes ==========
     if dist.is_initialized():

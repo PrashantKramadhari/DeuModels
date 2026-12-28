@@ -33,7 +33,7 @@ warnings.filterwarnings('ignore')
 
 # One pass over the data. 'step' counts batches (micro-steps); the weights are only updated every
 # accumulation_steps batches. iters = number of batches in this epoch.
-def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
+def train_epoch(epoch, loader, iters, start_step=0, monitor=None):
     start_time = time.time()
     for step, (input_ids, labels) in enumerate(loader, start=start_step + 1):
         input_ids = input_ids.to(args.device)
@@ -87,7 +87,7 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
             eta_min = spend_time / max(step - start_step, 1) * (iters - step) // 60
             train_acc = token_accuracy(res.logits, labels)  # share of next tokens guessed right in this batch
             Logger(f'Epoch:[{epoch + 1}/{args.epochs}]({step}/{iters}), loss: {current_loss:.4f}, logits_loss: {current_logits_loss:.4f}, aux_loss: {current_aux_loss:.4f}, acc: {train_acc:.4f}, lr: {current_lr:.8f}, epoch_time: {eta_min:.1f}min')
-            if wandb: wandb.log({"loss": current_loss, "logits_loss": current_logits_loss, "aux_loss": current_aux_loss, "acc": train_acc, "learning_rate": current_lr, "epoch_time": eta_min}, step=epoch * iters + step)
+            if monitor: monitor.log({"loss": current_loss, "logits_loss": current_logits_loss, "aux_loss": current_aux_loss, "acc": train_acc, "learning_rate": current_lr, "epoch_time": eta_min}, step=epoch * iters + step)
 
         # Every save_interval steps: write the light fp16 weights to out/ (what eval scripts and the next stage load)
         # and
@@ -96,7 +96,7 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
         if val_loader is not None and (step % args.eval_interval == 0 or step == iters):
             val = evaluate_lm(model, val_loader, args.device, autocast_ctx, args.eval_batches)
             Logger(f'  validation: loss {val["loss"]:.4f}, ppl {val["ppl"]:.2f}, acc {val["acc"]:.4f} ({val["tokens"]:,} tokens)')
-            if wandb: wandb.log(val, step=epoch * iters + step, split='val')
+            if monitor: monitor.log(val, step=epoch * iters + step, split='val')
 
         # Every bench_interval steps and at the end of the epoch: quick benchmark scores (trainer/train_bench.py) on
         # the same first bench_limit questions of each task, so you see the model get better at real questions over
@@ -104,7 +104,7 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
         if args.bench_interval > 0 and is_main_process() and (step % args.bench_interval == 0 or step == iters):
             bench = quick_bench(model, tokenizer, args.bench_tasks, args.bench_limit)
             Logger(f'  benchmarks ({args.bench_limit}/task): {format_scores(bench)}')
-            if wandb: wandb.log({f'bench/{k}': v for k, v in bench.items() if k != 'seconds'}, step=epoch * iters + step)
+            if monitor: monitor.log({f'bench/{k}': v for k, v in bench.items() if k != 'seconds'}, step=epoch * iters + step)
 
         if (step % args.save_interval == 0 or step == iters) and is_main_process():
             model.eval()
@@ -114,7 +114,7 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
             raw_model = getattr(raw_model, '_orig_mod', raw_model)
             state_dict = raw_model.state_dict()
             torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)
-            lm_checkpoint(lm_config, weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, wandb=wandb, save_dir='checkpoints/llm')
+            lm_checkpoint(lm_config, weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, save_dir='checkpoints/llm')
             model.train()
             del state_dict
 
@@ -147,7 +147,6 @@ if __name__ == "__main__":
     parser.add_argument("--data_path", type=str, default="dataset/llm/pretrain_en.jsonl", help="Pretraining data path")
     parser.add_argument('--from_weight', default='none', type=str, help="Weights to train from; none = from scratch")
     parser.add_argument('--from_resume', default=0, type=int, choices=[0, 1], help="Auto-detect & resume training (0=no, 1=yes)")
-    parser.add_argument("--use_wandb", action="store_true", help="Use wandb")
     # ---- monitoring (trainer/train_monitor.py): TensorBoard curves, view all projects with (from llm/): tensorboard --logdir logs/tensorboard ----
     parser.add_argument("--use_tb", default=1, type=int, choices=[0, 1], help="Log to TensorBoard under --tb_dir (0=no, 1=yes)")
     parser.add_argument("--tb_dir", type=str, default="logs/tensorboard/llm", help="TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)")
@@ -158,7 +157,6 @@ if __name__ == "__main__":
     parser.add_argument("--bench_interval", type=int, default=0, help="Run quick lm-eval benchmarks every N steps and at the end of each epoch; 0 = off (e.g. 2000)")
     parser.add_argument("--bench_limit", type=int, default=200, help="Questions per task for the quick benchmarks (same first N every time; 200 = ~30 s, stderr ~3 points)")
     parser.add_argument("--bench_tasks", type=str, default=BENCH_TASKS, help="Comma list of lm-eval tasks for the quick benchmarks")
-    parser.add_argument("--wandb_project", type=str, default="DeuModels-Pretrain", help="wandb project name")
     parser.add_argument("--use_compile", default=0, type=int, choices=[0, 1], help="Use torch.compile acceleration (0=no, 1=yes)")
     args = parser.parse_args()
 
@@ -181,20 +179,10 @@ if __name__ == "__main__":
     # autocast = run matmuls in bf16/fp16 automatically; on CPU there is nothing to do.
     autocast_ctx = nullcontext() if device_type == "cpu" else torch.cuda.amp.autocast(dtype=dtype)
     
-    # ========== 4. Configure wandb ==========
-    wandb = None
-    if args.use_wandb and is_main_process():
-        # SwanLab is a wandb-compatible logger; it is imported under the name wandb so the rest of the code stays the
-        # same.
-        import swanlab as wandb
-        wandb_id = ckp_data.get('wandb_id') if ckp_data else None
-        resume = 'must' if wandb_id else None
-        wandb_run_name = f"DeuModels-Pretrain-Epoch-{args.epochs}-BatchSize-{args.batch_size}-LearningRate-{args.learning_rate}"
-        wandb.init(project=args.wandb_project, name=wandb_run_name, id=wandb_id, resume=resume)
-    # ========== 4b. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/; also forwards to SwanLab ==========
-    # From here on "wandb" is the TrainMonitor: every existing "if wandb: wandb.log(...)" now writes to TensorBoard.
-    if is_main_process() and (args.use_tb or wandb is not None):
-        wandb = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data), swanlab=wandb, tensorboard=bool(args.use_tb))
+    # ========== 4. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/ ==========
+    monitor = None
+    if is_main_process() and args.use_tb:
+        monitor = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data))
     
     # ========== 5. Define model, data, optimizer ==========
     # from_weight='none' -> random initial weights (pretraining starts from scratch).
@@ -240,9 +228,9 @@ if __name__ == "__main__":
         loader = DataLoader(train_ds, batch_sampler=batch_sampler, num_workers=args.num_workers, pin_memory=True)
         if skip > 0: 
             Logger(f'Epoch [{epoch + 1}/{args.epochs}]: skipping first {start_step} steps, starting from step {start_step + 1}')
-            train_epoch(epoch, loader, len(loader) + skip, start_step, wandb)
+            train_epoch(epoch, loader, len(loader) + skip, start_step, monitor)
         else:
-            train_epoch(epoch, loader, len(loader), 0, wandb)
+            train_epoch(epoch, loader, len(loader), 0, monitor)
     
     # ========== 9. Clean up distributed processes ==========
     if dist.is_initialized():

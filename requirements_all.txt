@@ -22,9 +22,6 @@ sentencepiece==0.2.0
 einops==0.8.1
 peft
 trl==0.13.0
-# logging (optional)
-wandb
-swanlab
 # serving / demos
 openai==1.59.6
 fastapi==0.120.1

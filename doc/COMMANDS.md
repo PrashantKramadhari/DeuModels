@@ -150,10 +150,10 @@ usage: train_pretrain.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIGHT] 
                          [--log_interval LOG_INTERVAL] [--save_interval SAVE_INTERVAL] [--hidden_size HIDDEN_SIZE]
                          [--num_hidden_layers NUM_HIDDEN_LAYERS] [--max_seq_len MAX_SEQ_LEN] [--use_moe {0,1}]
                          [--seed SEED] [--data_path DATA_PATH] [--from_weight FROM_WEIGHT] [--from_resume {0,1}]
-                         [--use_wandb] [--use_tb {0,1}] [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL]
+                         [--use_tb {0,1}] [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL]
                          [--eval_batches EVAL_BATCHES] [--val_data_path VAL_DATA_PATH]
                          [--bench_interval BENCH_INTERVAL] [--bench_limit BENCH_LIMIT] [--bench_tasks BENCH_TASKS]
-                         [--wandb_project WANDB_PROJECT] [--use_compile {0,1}]
+                         [--use_compile {0,1}]
 
 DeuModels Pretraining
 
@@ -194,7 +194,6 @@ options:
   --from_weight FROM_WEIGHT
                         Weights to train from; none = from scratch
   --from_resume {0,1}   Auto-detect & resume training (0=no, 1=yes)
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)
   --eval_interval EVAL_INTERVAL
@@ -210,8 +209,6 @@ options:
                         points)
   --bench_tasks BENCH_TASKS
                         Comma list of lm-eval tasks for the quick benchmarks
-  --wandb_project WANDB_PROJECT
-                        wandb project name
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
 ```
 </details>
@@ -226,9 +223,8 @@ usage: train_full_sft.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIGHT] 
                          [--log_interval LOG_INTERVAL] [--save_interval SAVE_INTERVAL] [--hidden_size HIDDEN_SIZE]
                          [--num_hidden_layers NUM_HIDDEN_LAYERS] [--max_seq_len MAX_SEQ_LEN] [--use_moe {0,1}]
                          [--seed SEED] [--data_path DATA_PATH] [--from_weight FROM_WEIGHT] [--from_resume {0,1}]
-                         [--use_wandb] [--use_tb {0,1}] [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL]
-                         [--eval_batches EVAL_BATCHES] [--val_data_path VAL_DATA_PATH] [--wandb_project WANDB_PROJECT]
-                         [--use_compile {0,1}]
+                         [--use_tb {0,1}] [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL]
+                         [--eval_batches EVAL_BATCHES] [--val_data_path VAL_DATA_PATH] [--use_compile {0,1}]
 
 DeuModels Full SFT
 
@@ -269,7 +265,6 @@ options:
   --from_weight FROM_WEIGHT
                         Weights to train from; none = no initial weights
   --from_resume {0,1}   Auto-detect & resume training (0=no, 1=yes)
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)
   --eval_interval EVAL_INTERVAL
@@ -278,8 +273,6 @@ options:
                         Validation batches per evaluation (same rows every time); 0 = whole file
   --val_data_path VAL_DATA_PATH
                         Validation file; '' = <data_path>_val next to the training file, 'none' = off
-  --wandb_project WANDB_PROJECT
-                        wandb project name
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
 ```
 </details>
@@ -293,9 +286,8 @@ usage: train_dpo.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIGHT] [--ep
                     [--log_interval LOG_INTERVAL] [--save_interval SAVE_INTERVAL] [--hidden_size HIDDEN_SIZE]
                     [--num_hidden_layers NUM_HIDDEN_LAYERS] [--max_seq_len MAX_SEQ_LEN] [--use_moe {0,1}]
                     [--data_path DATA_PATH] [--from_weight FROM_WEIGHT] [--from_resume {0,1}] [--beta BETA]
-                    [--use_wandb] [--use_tb {0,1}] [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL]
-                    [--eval_batches EVAL_BATCHES] [--val_data_path VAL_DATA_PATH] [--wandb_project WANDB_PROJECT]
-                    [--use_compile {0,1}]
+                    [--use_tb {0,1}] [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL] [--eval_batches EVAL_BATCHES]
+                    [--val_data_path VAL_DATA_PATH] [--use_compile {0,1}]
 
 DeuModels DPO (Direct Preference Optimization)
 
@@ -336,7 +328,6 @@ options:
                         Weights to train from
   --from_resume {0,1}   Auto-detect & resume training (0=no, 1=yes)
   --beta BETA           DPO beta parameter
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)
   --eval_interval EVAL_INTERVAL
@@ -345,8 +336,6 @@ options:
                         Validation batches per evaluation (same rows every time); 0 = whole file
   --val_data_path VAL_DATA_PATH
                         Validation file; '' = <data_path>_val next to the training file, 'none' = off
-  --wandb_project WANDB_PROJECT
-                        wandb project name
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
 ```
 </details>
@@ -360,9 +349,9 @@ usage: train_lora.py [-h] [--save_dir SAVE_DIR] [--lora_rank LORA_RANK] [--lora_
                      [--num_workers NUM_WORKERS] [--accumulation_steps ACCUMULATION_STEPS] [--grad_clip GRAD_CLIP]
                      [--log_interval LOG_INTERVAL] [--save_interval SAVE_INTERVAL] [--hidden_size HIDDEN_SIZE]
                      [--num_hidden_layers NUM_HIDDEN_LAYERS] [--max_seq_len MAX_SEQ_LEN] [--use_moe {0,1}]
-                     [--data_path DATA_PATH] [--from_weight FROM_WEIGHT] [--from_resume {0,1}] [--use_wandb]
-                     [--use_tb {0,1}] [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL] [--eval_batches EVAL_BATCHES]
-                     [--val_data_path VAL_DATA_PATH] [--wandb_project WANDB_PROJECT] [--use_compile {0,1}]
+                     [--data_path DATA_PATH] [--from_weight FROM_WEIGHT] [--from_resume {0,1}] [--use_tb {0,1}]
+                     [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL] [--eval_batches EVAL_BATCHES]
+                     [--val_data_path VAL_DATA_PATH] [--use_compile {0,1}]
 
 DeuModels LoRA Fine-tuning
 
@@ -406,7 +395,6 @@ options:
   --from_weight FROM_WEIGHT
                         Weights to train from, default full_sft
   --from_resume {0,1}   Auto-detect & resume training (0=no, 1=yes)
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)
   --eval_interval EVAL_INTERVAL
@@ -415,8 +403,6 @@ options:
                         Validation batches per evaluation (same rows every time); 0 = whole file
   --val_data_path VAL_DATA_PATH
                         Validation file; '' = <data_path>_val next to the training file, 'none' = off
-  --wandb_project WANDB_PROJECT
-                        wandb project name
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
 ```
 </details>
@@ -434,9 +420,9 @@ usage: train_distillation.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIG
                              [--teacher_num_layers TEACHER_NUM_LAYERS] [--student_use_moe {0,1}]
                              [--teacher_use_moe {0,1}] [--from_student_weight FROM_STUDENT_WEIGHT]
                              [--from_teacher_weight FROM_TEACHER_WEIGHT] [--from_resume {0,1}] [--alpha ALPHA]
-                             [--temperature TEMPERATURE] [--use_wandb] [--use_tb {0,1}] [--tb_dir TB_DIR]
+                             [--temperature TEMPERATURE] [--use_tb {0,1}] [--tb_dir TB_DIR]
                              [--eval_interval EVAL_INTERVAL] [--eval_batches EVAL_BATCHES]
-                             [--val_data_path VAL_DATA_PATH] [--wandb_project WANDB_PROJECT] [--use_compile {0,1}]
+                             [--val_data_path VAL_DATA_PATH] [--use_compile {0,1}]
 
 DeuModels Knowledge Distillation
 
@@ -488,7 +474,6 @@ options:
   --alpha ALPHA         CE loss weight, total loss=alpha*CE+(1-alpha)*KL
   --temperature TEMPERATURE
                         Distillation temperature (recommended 1.0-2.0)
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)
   --eval_interval EVAL_INTERVAL
@@ -497,8 +482,6 @@ options:
                         Validation batches per evaluation (same rows every time); 0 = whole file
   --val_data_path VAL_DATA_PATH
                         Validation file; '' = <data_path>_val next to the training file, 'none' = off
-  --wandb_project WANDB_PROJECT
-                        wandb project name
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
 ```
 </details>
@@ -511,9 +494,8 @@ usage: train_dllm.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIGHT] [--e
                      [--num_workers NUM_WORKERS] [--accumulation_steps ACCUMULATION_STEPS] [--grad_clip GRAD_CLIP]
                      [--log_interval LOG_INTERVAL] [--save_interval SAVE_INTERVAL] [--hidden_size HIDDEN_SIZE]
                      [--num_hidden_layers NUM_HIDDEN_LAYERS] [--max_seq_len MAX_SEQ_LEN] [--use_moe {0,1}]
-                     [--data_path DATA_PATH] [--from_weight FROM_WEIGHT] [--from_resume {0,1}] [--use_wandb]
-                     [--use_tb {0,1}] [--tb_dir TB_DIR] [--wandb_project WANDB_PROJECT] [--use_compile {0,1}]
-                     [--train_qk_only {0,1}]
+                     [--data_path DATA_PATH] [--from_weight FROM_WEIGHT] [--from_resume {0,1}] [--use_tb {0,1}]
+                     [--tb_dir TB_DIR] [--use_compile {0,1}] [--train_qk_only {0,1}]
 
 DeuModels DLLM Full SFT
 
@@ -551,11 +533,8 @@ options:
   --from_weight FROM_WEIGHT
                         AR weights to initialize from; none = train from scratch
   --from_resume {0,1}   Auto-detect & resume training (0=no, 1=yes)
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)
-  --wandb_project WANDB_PROJECT
-                        wandb project name
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
   --train_qk_only {0,1}
                         Train only q_proj and k_proj (0=no, 1=yes)
@@ -573,11 +552,10 @@ usage: train_grpo.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIGHT] [--e
                      [--max_gen_len MAX_GEN_LEN] [--data_path DATA_PATH] [--num_generations NUM_GENERATIONS]
                      [--beta BETA] [--loss_type {grpo,cispo}] [--epsilon EPSILON] [--epsilon_high EPSILON_HIGH]
                      [--from_weight FROM_WEIGHT] [--reward_model_path REWARD_MODEL_PATH] [--from_resume {0,1}]
-                     [--use_wandb] [--use_tb {0,1}] [--tb_dir TB_DIR] [--wandb_project WANDB_PROJECT]
-                     [--use_compile {0,1}] [--debug_mode] [--debug_interval DEBUG_INTERVAL]
-                     [--thinking_ratio THINKING_RATIO] [--rollout_engine {torch,sglang}]
-                     [--sglang_base_url SGLANG_BASE_URL] [--sglang_model_path SGLANG_MODEL_PATH]
-                     [--sglang_shared_path SGLANG_SHARED_PATH]
+                     [--use_tb {0,1}] [--tb_dir TB_DIR] [--use_compile {0,1}] [--debug_mode]
+                     [--debug_interval DEBUG_INTERVAL] [--thinking_ratio THINKING_RATIO]
+                     [--rollout_engine {torch,sglang}] [--sglang_base_url SGLANG_BASE_URL]
+                     [--sglang_model_path SGLANG_MODEL_PATH] [--sglang_shared_path SGLANG_SHARED_PATH]
 
 DeuModels GRPO (Group Relative Policy Optimization)
 
@@ -627,11 +605,8 @@ options:
   --reward_model_path REWARD_MODEL_PATH
                         Reward model path
   --from_resume {0,1}   Auto-detect & resume training (0=no, 1=yes)
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)
-  --wandb_project WANDB_PROJECT
-                        wandb project name
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
   --debug_mode          Print debug samples during training
   --debug_interval DEBUG_INTERVAL
@@ -661,11 +636,11 @@ usage: train_ppo.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIGHT] [--ep
                     [--clip_epsilon CLIP_EPSILON] [--vf_coef VF_COEF] [--kl_coef KL_COEF] [--gamma GAMMA] [--lam LAM]
                     [--cliprange_value CLIPRANGE_VALUE] [--ppo_update_iters PPO_UPDATE_ITERS]
                     [--early_stop_kl EARLY_STOP_KL] [--mini_batch_size MINI_BATCH_SIZE] [--from_weight FROM_WEIGHT]
-                    [--reward_model_path REWARD_MODEL_PATH] [--from_resume {0,1}] [--use_wandb] [--use_tb {0,1}]
-                    [--tb_dir TB_DIR] [--wandb_project WANDB_PROJECT] [--use_compile {0,1}] [--debug_mode]
-                    [--debug_interval DEBUG_INTERVAL] [--debug_log_ratio] [--thinking_ratio THINKING_RATIO]
-                    [--rollout_engine {torch,sglang}] [--sglang_base_url SGLANG_BASE_URL]
-                    [--sglang_model_path SGLANG_MODEL_PATH] [--sglang_shared_path SGLANG_SHARED_PATH]
+                    [--reward_model_path REWARD_MODEL_PATH] [--from_resume {0,1}] [--use_tb {0,1}] [--tb_dir TB_DIR]
+                    [--use_compile {0,1}] [--debug_mode] [--debug_interval DEBUG_INTERVAL] [--debug_log_ratio]
+                    [--thinking_ratio THINKING_RATIO] [--rollout_engine {torch,sglang}]
+                    [--sglang_base_url SGLANG_BASE_URL] [--sglang_model_path SGLANG_MODEL_PATH]
+                    [--sglang_shared_path SGLANG_SHARED_PATH]
 
 DeuModels PPO (Proximal Policy Optimization)
 
@@ -723,11 +698,8 @@ options:
   --reward_model_path REWARD_MODEL_PATH
                         Reward model path
   --from_resume {0,1}   Auto-detect & resume training (0=no, 1=yes)
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)
-  --wandb_project WANDB_PROJECT
-                        wandb project name
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
   --debug_mode          Print debug samples during training
   --debug_interval DEBUG_INTERVAL
@@ -756,12 +728,11 @@ usage: train_agent.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIGHT] [--
                       [--num_hidden_layers NUM_HIDDEN_LAYERS] [--use_moe {0,1}] [--max_seq_len MAX_SEQ_LEN]
                       [--max_gen_len MAX_GEN_LEN] [--max_total_len MAX_TOTAL_LEN] [--data_path DATA_PATH]
                       [--num_generations NUM_GENERATIONS] [--beta BETA] [--loss_type {grpo,cispo}] [--epsilon EPSILON]
-                      [--epsilon_high EPSILON_HIGH] [--from_weight FROM_WEIGHT] [--from_resume {0,1}] [--use_wandb]
-                      [--use_tb {0,1}] [--tb_dir TB_DIR] [--wandb_project WANDB_PROJECT] [--use_compile {0,1}]
-                      [--debug_mode] [--debug_interval DEBUG_INTERVAL] [--thinking_ratio THINKING_RATIO]
-                      [--reward_model_path REWARD_MODEL_PATH] [--rollout_engine {torch,sglang}]
-                      [--sglang_base_url SGLANG_BASE_URL] [--sglang_model_path SGLANG_MODEL_PATH]
-                      [--sglang_shared_path SGLANG_SHARED_PATH]
+                      [--epsilon_high EPSILON_HIGH] [--from_weight FROM_WEIGHT] [--from_resume {0,1}] [--use_tb {0,1}]
+                      [--tb_dir TB_DIR] [--use_compile {0,1}] [--debug_mode] [--debug_interval DEBUG_INTERVAL]
+                      [--thinking_ratio THINKING_RATIO] [--reward_model_path REWARD_MODEL_PATH]
+                      [--rollout_engine {torch,sglang}] [--sglang_base_url SGLANG_BASE_URL]
+                      [--sglang_model_path SGLANG_MODEL_PATH] [--sglang_shared_path SGLANG_SHARED_PATH]
 
 DeuModels Agent RL
 
@@ -811,11 +782,8 @@ options:
   --from_weight FROM_WEIGHT
                         Name of pretrained weights to load
   --from_resume {0,1}   Resume from checkpoint
-  --use_wandb           Log with wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)
-  --wandb_project WANDB_PROJECT
-                        wandb project name
   --use_compile {0,1}   Use torch.compile
   --debug_mode          Debug mode
   --debug_interval DEBUG_INTERVAL
@@ -861,9 +829,9 @@ usage: train_pretrain_vlm.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIG
                              [--hidden_size HIDDEN_SIZE] [--num_hidden_layers NUM_HIDDEN_LAYERS]
                              [--max_seq_len MAX_SEQ_LEN] [--use_moe {0,1}] [--data_path DATA_PATH]
                              [--from_weight FROM_WEIGHT] [--from_dir FROM_DIR] [--from_resume {0,1}]
-                             [--freeze_llm {0,1,2}] [--use_compile {0,1}] [--use_wandb] [--use_tb {0,1}]
-                             [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL] [--eval_batches EVAL_BATCHES]
-                             [--val_data_path VAL_DATA_PATH] [--wandb_project WANDB_PROJECT]
+                             [--freeze_llm {0,1,2}] [--use_compile {0,1}] [--use_tb {0,1}] [--tb_dir TB_DIR]
+                             [--eval_interval EVAL_INTERVAL] [--eval_batches EVAL_BATCHES]
+                             [--val_data_path VAL_DATA_PATH]
 
 DeuModels-V Pretrain
 
@@ -905,7 +873,6 @@ options:
   --freeze_llm {0,1,2}  Freeze strategy (0 = fully trainable, 1 = freeze + unfreeze first/last layers, 2 = fully
                         frozen, train proj only)
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, logs/tensorboard/<project>/ (one sub-folder per run)
   --eval_interval EVAL_INTERVAL
@@ -914,8 +881,6 @@ options:
                         Validation batches per evaluation (same rows every time); 0 = whole file
   --val_data_path VAL_DATA_PATH
                         Validation file; '' = <data_path>_val next to the training file, 'none' = off
-  --wandb_project WANDB_PROJECT
-                        wandb project name
 ```
 </details>
 
@@ -928,9 +893,9 @@ usage: train_sft_vlm.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIGHT] [
                         [--log_interval LOG_INTERVAL] [--save_interval SAVE_INTERVAL] [--hidden_size HIDDEN_SIZE]
                         [--num_hidden_layers NUM_HIDDEN_LAYERS] [--max_seq_len MAX_SEQ_LEN] [--use_moe {0,1}]
                         [--data_path DATA_PATH] [--from_weight FROM_WEIGHT] [--from_dir FROM_DIR]
-                        [--from_resume {0,1}] [--freeze_llm {0,1,2}] [--use_compile {0,1}] [--use_wandb]
-                        [--use_tb {0,1}] [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL]
-                        [--eval_batches EVAL_BATCHES] [--val_data_path VAL_DATA_PATH] [--wandb_project WANDB_PROJECT]
+                        [--from_resume {0,1}] [--freeze_llm {0,1,2}] [--use_compile {0,1}] [--use_tb {0,1}]
+                        [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL] [--eval_batches EVAL_BATCHES]
+                        [--val_data_path VAL_DATA_PATH]
 
 DeuModels-V SFT
 
@@ -972,7 +937,6 @@ options:
   --freeze_llm {0,1,2}  Freeze strategy (0 = fully trainable, 1 = freeze + unfreeze first/last layers, 2 = fully
                         frozen, train proj only)
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, logs/tensorboard/<project>/ (one sub-folder per run)
   --eval_interval EVAL_INTERVAL
@@ -981,8 +945,6 @@ options:
                         Validation batches per evaluation (same rows every time); 0 = whole file
   --val_data_path VAL_DATA_PATH
                         Validation file; '' = <data_path>_val next to the training file, 'none' = off
-  --wandb_project WANDB_PROJECT
-                        wandb project name
 ```
 </details>
 
@@ -996,10 +958,9 @@ usage: train_sft_omni.py [-h] [--save_dir SAVE_DIR] [--save_weight SAVE_WEIGHT] 
                          [--num_hidden_layers NUM_HIDDEN_LAYERS] [--max_seq_len MAX_SEQ_LEN] [--use_moe {0,1}]
                          [--data_path DATA_PATH] [--audio_encoder_dir AUDIO_ENCODER_DIR] [--vision_dir VISION_DIR]
                          [--from_weight FROM_WEIGHT] [--from_dir FROM_DIR] [--from_resume {0,1}]
-                         [--freeze_backbone {none,all,last1}] [--mode {all,audio_proj,vision_proj}] [--use_wandb]
-                         [--use_tb {0,1}] [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL]
-                         [--eval_batches EVAL_BATCHES] [--val_data_path VAL_DATA_PATH] [--wandb_project WANDB_PROJECT]
-                         [--use_compile {0,1}]
+                         [--freeze_backbone {none,all,last1}] [--mode {all,audio_proj,vision_proj}] [--use_tb {0,1}]
+                         [--tb_dir TB_DIR] [--eval_interval EVAL_INTERVAL] [--eval_batches EVAL_BATCHES]
+                         [--val_data_path VAL_DATA_PATH] [--use_compile {0,1}]
 
 DeuModels-O SFT
 
@@ -1048,7 +1009,6 @@ options:
   --mode {all,audio_proj,vision_proj}
                         Training mode: all = full training, audio_proj = train audio_proj only, vision_proj = train
                         only vision_proj
-  --use_wandb           Use wandb
   --use_tb {0,1}        Log to TensorBoard under --tb_dir (0=no, 1=yes)
   --tb_dir TB_DIR       TensorBoard log folder, logs/tensorboard/<project>/ (one sub-folder per run)
   --eval_interval EVAL_INTERVAL
@@ -1057,8 +1017,6 @@ options:
                         Validation batches per evaluation (same rows every time); 0 = whole file
   --val_data_path VAL_DATA_PATH
                         Validation file; '' = <data_path>_val next to the training file, 'none' = off
-  --wandb_project WANDB_PROJECT
-                        wandb project name
   --use_compile {0,1}   Use torch.compile acceleration (0=no, 1=yes)
 ```
 </details>

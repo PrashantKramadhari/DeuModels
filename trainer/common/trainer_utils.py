@@ -103,9 +103,9 @@ def setup_seed(seed: int):
 
 # ======== Checkpoint save & resume ========
 # Save or load a FULL training state for --from_resume: weights, optimizer state (AdamW's running averages),
-# epoch, step, GradScaler and the wandb run id. With model=None it loads instead of saving.
+# epoch, step and GradScaler. With model=None it loads instead of saving.
 # This is separate from the light out/<weight>_768.pth file, which holds only fp16 weights for inference.
-def lm_checkpoint(lm_config, weight='full_sft', model=None, optimizer=None, epoch=0, step=0, wandb=None, save_dir='checkpoints/llm', **kwargs):
+def lm_checkpoint(lm_config, weight='full_sft', model=None, optimizer=None, epoch=0, step=0, save_dir='checkpoints/llm', **kwargs):
     os.makedirs(save_dir, exist_ok=True)
     moe_path = '_moe' if lm_config.use_moe else ''
     resume_path = f'{save_dir}/{weight}_{lm_config.hidden_size}{moe_path}_resume.pth'
@@ -116,21 +116,12 @@ def lm_checkpoint(lm_config, weight='full_sft', model=None, optimizer=None, epoc
         raw_model = model.module if isinstance(model, DistributedDataParallel) else model
         raw_model = getattr(raw_model, '_orig_mod', raw_model)
         state_dict = {k: v.cpu() for k, v in raw_model.state_dict().items()}
-        wandb_id = None
-        if wandb:
-            if hasattr(wandb, 'get_run'):
-                run = wandb.get_run()
-                wandb_id = getattr(run, 'id', None) if run else None
-            else:
-                wandb_id = getattr(wandb, 'id', None)
-
         resume_data = {
             'model': state_dict,
             'optimizer': optimizer.state_dict(),
             'epoch': epoch,
             'step': step,
-            'world_size': dist.get_world_size() if dist.is_initialized() else 1,
-            'wandb_id': wandb_id
+            'world_size': dist.get_world_size() if dist.is_initialized() else 1
         }
         for key, value in kwargs.items():
             if value is not None:

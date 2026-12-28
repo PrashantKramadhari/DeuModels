@@ -106,7 +106,7 @@ def evaluate_omni(model, loader, max_batches=0):
     return out
 
 
-def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
+def train_epoch(epoch, loader, iters, start_step=0, monitor=None):
     start_time = time.time()
     for step, (input_ids, labels, audio_labels, audio_inputs, audio_lens, pixel_values, spk_emb) in enumerate(loader, start=start_step + 1):
         input_ids = input_ids.to(args.device)
@@ -147,15 +147,15 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
             eta_min = spend_time / max(step - start_step, 1) * (iters - step) // 60
             train_acc = token_accuracy(res.logits, labels, shift=False)  # text tokens guessed right
             Logger(f'Epoch:[{epoch+1}/{args.epochs}]({step}/{iters}), loss: {current_loss:.4f}, text: {text_loss_val:.4f}, audio: {audio_loss_val:.4f}, text acc: {train_acc:.4f}, lr: {current_lr:.8f}, epoch_time: {eta_min:.1f}min')
-            if wandb: 
-                wandb.log({"loss": current_loss, "text_loss": text_loss_val, 
+            if monitor: 
+                monitor.log({"loss": current_loss, "text_loss": text_loss_val, 
                           "audio_loss": audio_loss_val, "acc": train_acc, "lr": current_lr, "epoch_time": eta_min}, step=epoch * iters + step)
 
         # Every eval_interval steps and at the end of the epoch: text/audio loss and text accuracy on held-out rows.
         if val_loader is not None and (step % args.eval_interval == 0 or step == iters):
             val = evaluate_omni(model, val_loader, args.eval_batches)
             Logger(f'  validation: loss {val["loss"]:.4f}, text {val["text_loss"]:.4f}, audio {val["audio_loss"]:.4f}, text acc {val["acc"]:.4f}')
-            if wandb: wandb.log(val, step=epoch * iters + step, split='val')
+            if monitor: monitor.log(val, step=epoch * iters + step, split='val')
 
         if (step % args.save_interval == 0 or step == iters) and is_main_process():
             model.eval()
@@ -166,7 +166,7 @@ def train_epoch(epoch, loader, iters, start_step=0, wandb=None):
             clean_state_dict = {k: v for k, v in raw_model.state_dict().items() if not k.startswith('audio_encoder.')}
             torch.save({k: v.half().cpu() for k, v in clean_state_dict.items()}, ckp)
             omni_checkpoint(omni_config, weight=args.save_weight, model=model, optimizer=optimizer, 
-                          epoch=epoch, step=step, wandb=wandb, save_dir='checkpoints/omni', scaler=scaler)
+                          epoch=epoch, step=step, save_dir='checkpoints/omni', scaler=scaler)
             model.train()
 
         del input_ids, labels, audio_labels, audio_inputs, audio_lens, pixel_values, spk_emb, res, loss
@@ -198,14 +198,12 @@ if __name__ == "__main__":
     parser.add_argument('--from_resume', default=0, type=int, choices=[0, 1], help="Auto-detect & resume training (0=no, 1=yes)")
     parser.add_argument('--freeze_backbone', default='none', type=str, choices=['none', 'all', 'last1'], help="Freeze backbone: none = full training, all = train audio layers only, last1 = train last layer + audio layers")
     parser.add_argument('--mode', default='all', type=str, choices=['all', 'audio_proj', 'vision_proj'], help="Training mode: all = full training, audio_proj = train audio_proj only, vision_proj = train only vision_proj")
-    parser.add_argument("--use_wandb", action="store_true", help="Use wandb")
     # ---- monitoring (trainer/train_monitor.py): TensorBoard curves, view all projects with (from the project root): tensorboard --logdir logs/tensorboard ----
     parser.add_argument("--use_tb", default=1, type=int, choices=[0, 1], help="Log to TensorBoard under --tb_dir (0=no, 1=yes)")
     parser.add_argument("--tb_dir", type=str, default="logs/tensorboard/omni", help="TensorBoard log folder, logs/tensorboard/<project>/ (one sub-folder per run)")
     parser.add_argument("--eval_interval", type=int, default=500, help="Validate every N steps and at the end of each epoch; 0 = no validation")
     parser.add_argument("--eval_batches", type=int, default=50, help="Validation batches per evaluation (same rows every time); 0 = whole file")
     parser.add_argument("--val_data_path", type=str, default="", help="Validation file; '' = <data_path>_val next to the training file, 'none' = off")
-    parser.add_argument("--wandb_project", type=str, default="DeuModels-O-SFT", help="wandb project name")
     parser.add_argument("--use_compile", default=0, type=int, choices=[0, 1], help="Use torch.compile acceleration (0=no, 1=yes)")
     args = parser.parse_args()
 
@@ -230,18 +228,10 @@ if __name__ == "__main__":
     dtype = torch.bfloat16 if args.dtype == "bfloat16" else torch.float16
     autocast_ctx = nullcontext() if device_type == "cpu" else torch.cuda.amp.autocast(dtype=dtype)
     
-    # ========== 4. Configure wandb ==========
-    wandb = None
-    if args.use_wandb and is_main_process():
-        import swanlab as wandb
-        wandb_id = ckp_data.get('wandb_id') if ckp_data else None
-        resume = 'must' if wandb_id else None
-        wandb_run_name = f"DeuModels-O-SFT-Epoch-{args.epochs}-BatchSize-{args.batch_size}-LR-{args.learning_rate}"
-        wandb.init(project=args.wandb_project, name=wandb_run_name, id=wandb_id, resume=resume)
-    # ========== 4b. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/; also forwards to SwanLab ==========
-    # From here on "wandb" is the TrainMonitor: every existing "if wandb: wandb.log(...)" now writes to TensorBoard.
-    if is_main_process() and (args.use_tb or wandb is not None):
-        wandb = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data), swanlab=wandb, tensorboard=bool(args.use_tb))
+    # ========== 4. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/ ==========
+    monitor = None
+    if is_main_process() and args.use_tb:
+        monitor = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data))
     
     # ========== 5. Define model, data, optimizer ==========
     model, tokenizer = init_omni_model(omni_config, from_weight=args.from_weight,
@@ -307,9 +297,9 @@ if __name__ == "__main__":
         loader = DataLoader(train_ds, batch_sampler=batch_sampler, collate_fn=omni_collate_fn, num_workers=args.num_workers, pin_memory=True)
         if skip > 0:
             Logger(f'Epoch [{epoch + 1}/{args.epochs}]: skipping first {start_step} steps, starting from step {start_step + 1}')
-            train_epoch(epoch, loader, len(loader) + skip, start_step, wandb)
+            train_epoch(epoch, loader, len(loader) + skip, start_step, monitor)
         else:
-            train_epoch(epoch, loader, len(loader), 0, wandb)
+            train_epoch(epoch, loader, len(loader), 0, monitor)
     
     # ========== 9. Clean up distributed processes ==========
     if dist.is_initialized(): dist.destroy_process_group()

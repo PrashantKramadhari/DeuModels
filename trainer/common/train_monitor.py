@@ -43,20 +43,13 @@ LAYOUT = {
 
 
 class TrainMonitor:
-    """Writes metrics to TensorBoard (and to SwanLab too when --use_wandb is on).
+    """Writes metrics to TensorBoard.
 
-    It is used where the trainers used the `wandb` object, so their existing `if wandb: wandb.log({...})` calls now
-    log to TensorBoard. Any other attribute (get_run, id, used to resume a SwanLab run) is passed on to SwanLab.
-    Create it on the main process only (rank 0), like the original logger. Use it as "the truth" of the run's
+    Create it on the main process only (rank 0). Use it as "the truth" of the run's
     metrics: everything a trainer logs goes through log(), with the global step (epoch * iters + step) as x-axis.
     """
 
-    def __init__(self, run_name, args=None, log_root='logs/tensorboard/llm', resume=False, swanlab=None, tensorboard=True):
-        self.swanlab = swanlab
-        self.writer = None
-        if not tensorboard:  # --use_tb 0: only pass the numbers on to SwanLab (if it is on)
-            self.jsonl = None
-            return
+    def __init__(self, run_name, args=None, log_root='logs/tensorboard/llm', resume=False):
         os.makedirs(log_root, exist_ok=True)
         old = sorted(glob.glob(os.path.join(log_root, f'{run_name}_2*')))
         if resume and old:
@@ -86,25 +79,14 @@ class TrainMonitor:
             metrics['ppl'] = math.exp(min(metrics['logits_loss'], 20.0))
         tagged = {(k if '/' in k else f'{split}/{k}'): v for k, v in metrics.items()}
         for tag, v in tagged.items():
-            if self.writer is not None:
-                self.writer.add_scalar(tag, v, step)
-        if self.jsonl is not None:
-            self.jsonl.write(json.dumps({'step': step, **tagged}) + '\n')
-            self.jsonl.flush()
-        if self.swanlab is not None:
-            self.swanlab.log(tagged, step=step)
+            self.writer.add_scalar(tag, v, step)
+        self.jsonl.write(json.dumps({'step': step, **tagged}) + '\n')
+        self.jsonl.flush()
 
     def close(self):
-        if self.jsonl is not None and not self.jsonl.closed:
+        if not self.jsonl.closed:
             self.writer.close()
             self.jsonl.close()
-
-    def __getattr__(self, name):
-        # only called for attributes this class does not have: hand them to SwanLab, or say they do not exist
-        swanlab = self.__dict__.get('swanlab')
-        if swanlab is None:
-            raise AttributeError(name)
-        return getattr(swanlab, name)
 
 
 def find_val_path(data_path, val_data_path=''):

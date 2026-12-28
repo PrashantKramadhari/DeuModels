@@ -49,7 +49,7 @@ def distillation_loss(student_logits, teacher_logits, temperature=1.0, reduction
     return (temperature ** 2) * kl
 
 
-def train_epoch(epoch, loader, iters, teacher_model, lm_config_student, start_step=0, wandb=None, alpha=0.0, temperature=1.0):
+def train_epoch(epoch, loader, iters, teacher_model, lm_config_student, start_step=0, monitor=None, alpha=0.0, temperature=1.0):
     start_time = time.time()
     
     if teacher_model is not None:
@@ -123,8 +123,8 @@ def train_epoch(epoch, loader, iters, teacher_model, lm_config_student, start_st
             train_acc = token_accuracy(student_logits, shift_labels, shift=False)  # logits/labels already shifted
             Logger(f'Epoch:[{epoch + 1}/{args.epochs}]({step}/{iters}), loss: {current_loss:.4f}, ce: {current_ce_loss:.4f}, acc: {train_acc:.4f}, aux_loss: {current_aux_loss:.4f}, distill: {distill_loss.item():.4f}, learning_rate: {current_lr:.8f}, epoch_time: {eta_min:.3f}min')
             
-            if wandb:
-                wandb.log({
+            if monitor:
+                monitor.log({
                     "loss": current_loss,
                     "ce_loss": current_ce_loss,
                     "acc": train_acc,
@@ -138,7 +138,7 @@ def train_epoch(epoch, loader, iters, teacher_model, lm_config_student, start_st
         if val_loader is not None and (step % args.eval_interval == 0 or step == iters):
             val = evaluate_lm(model, val_loader, args.device, autocast_ctx, args.eval_batches)
             Logger(f'  validation: loss {val["loss"]:.4f}, ppl {val["ppl"]:.2f}, acc {val["acc"]:.4f} ({val["tokens"]:,} tokens)')
-            if wandb: wandb.log({'ce_loss': val['loss'], 'ppl': val['ppl'], 'acc': val['acc']}, step=epoch * iters + step, split='val')
+            if monitor: monitor.log({'ce_loss': val['loss'], 'ppl': val['ppl'], 'acc': val['acc']}, step=epoch * iters + step, split='val')
 
         if (step % args.save_interval == 0 or step == iters) and is_main_process():
             model.eval()
@@ -148,7 +148,7 @@ def train_epoch(epoch, loader, iters, teacher_model, lm_config_student, start_st
             raw_model = getattr(raw_model, '_orig_mod', raw_model)
             state_dict = raw_model.state_dict()
             torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)
-            lm_checkpoint(lm_config_student, weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, wandb=wandb, save_dir='checkpoints/llm')
+            lm_checkpoint(lm_config_student, weight=args.save_weight, model=model, optimizer=optimizer, scaler=scaler, epoch=epoch, step=step, save_dir='checkpoints/llm')
             model.train()
             del state_dict
 
@@ -184,14 +184,12 @@ if __name__ == "__main__":
     parser.add_argument('--from_resume', default=0, type=int, choices=[0, 1], help="Auto-detect & resume training (0=no, 1=yes)")
     parser.add_argument('--alpha', default=0.5, type=float, help="CE loss weight, total loss=alpha*CE+(1-alpha)*KL")
     parser.add_argument('--temperature', default=1.5, type=float, help="Distillation temperature (recommended 1.0-2.0)")
-    parser.add_argument("--use_wandb", action="store_true", help="Use wandb")
     # ---- monitoring (trainer/train_monitor.py): TensorBoard curves, view all projects with (from llm/): tensorboard --logdir logs/tensorboard ----
     parser.add_argument("--use_tb", default=1, type=int, choices=[0, 1], help="Log to TensorBoard under --tb_dir (0=no, 1=yes)")
     parser.add_argument("--tb_dir", type=str, default="logs/tensorboard/llm", help="TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)")
     parser.add_argument("--eval_interval", type=int, default=500, help="Validate every N steps and at the end of each epoch; 0 = no validation")
     parser.add_argument("--eval_batches", type=int, default=50, help="Validation batches per evaluation (same rows every time); 0 = whole file")
     parser.add_argument("--val_data_path", type=str, default="", help="Validation file; '' = <data_path>_val next to the training file, 'none' = off")
-    parser.add_argument("--wandb_project", type=str, default="DeuModels-Distillation", help="wandb project name")
     parser.add_argument("--use_compile", default=0, type=int, choices=[0, 1], help="Use torch.compile acceleration (0=no, 1=yes)")
     args = parser.parse_args()
 
@@ -212,18 +210,10 @@ if __name__ == "__main__":
     dtype = torch.bfloat16 if args.dtype == "bfloat16" else torch.float16
     autocast_ctx = nullcontext() if device_type == "cpu" else torch.cuda.amp.autocast(dtype=dtype)
     
-    # ========== 4. Configure wandb ==========
-    wandb = None
-    if args.use_wandb and is_main_process():
-        import swanlab as wandb
-        wandb_id = ckp_data.get('wandb_id') if ckp_data else None
-        resume = 'must' if wandb_id else None
-        wandb_run_name = f"DeuModels-Distill-S{args.student_hidden_size}T{args.teacher_hidden_size}-Epoch-{args.epochs}-BS-{args.batch_size}-LR-{args.learning_rate}"
-        wandb.init(project=args.wandb_project, name=wandb_run_name, id=wandb_id, resume=resume)
-    # ========== 4b. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/; also forwards to SwanLab ==========
-    # From here on "wandb" is the TrainMonitor: every existing "if wandb: wandb.log(...)" now writes to TensorBoard.
-    if is_main_process() and (args.use_tb or wandb is not None):
-        wandb = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data), swanlab=wandb, tensorboard=bool(args.use_tb))
+    # ========== 4. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/ ==========
+    monitor = None
+    if is_main_process() and args.use_tb:
+        monitor = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data))
     
     # ========== 5. Define student and teacher models ==========
     model, tokenizer = init_model(lm_config_student, args.from_student_weight, device=args.device)
@@ -266,9 +256,9 @@ if __name__ == "__main__":
         loader = DataLoader(train_ds, batch_sampler=batch_sampler, num_workers=args.num_workers, pin_memory=True)
         if skip > 0: 
             Logger(f'Epoch [{epoch + 1}/{args.epochs}]: skipping first {start_step} steps, starting from step {start_step + 1}')
-            train_epoch(epoch, loader, len(loader) + skip, teacher_model, lm_config_student, start_step, wandb, args.alpha, args.temperature)
+            train_epoch(epoch, loader, len(loader) + skip, teacher_model, lm_config_student, start_step, monitor, args.alpha, args.temperature)
         else:
-            train_epoch(epoch, loader, len(loader), teacher_model, lm_config_student, 0, wandb, args.alpha, args.temperature)
+            train_epoch(epoch, loader, len(loader), teacher_model, lm_config_student, 0, monitor, args.alpha, args.temperature)
     
     # ========== 9. Clean up distributed processes ==========
     if dist.is_initialized():

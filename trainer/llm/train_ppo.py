@@ -74,7 +74,7 @@ def calculate_rewards(prompts, responses, reward_model):
     return rewards
 
 
-def ppo_train_epoch(epoch, loader, iters, rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, start_step=0, wandb=None):
+def ppo_train_epoch(epoch, loader, iters, rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, start_step=0, monitor=None):
     actor_model.train()
     critic_model.train()
     grad_accum_step = 0
@@ -271,8 +271,8 @@ def ppo_train_epoch(epoch, loader, iters, rollout_engine, ref_model, actor_sched
             avg_len_val = resp_lengths.float().mean().item()
             actor_lr, critic_lr = actor_optimizer.param_groups[0]['lr'], critic_optimizer.param_groups[0]['lr']
 
-            if wandb is not None:
-                wandb.log({
+            if monitor is not None:
+                monitor.log({
                     "reward": reward_val,
                     "kl_ref": kl_ref_val,
                     "approx_kl": approx_kl_val,
@@ -299,7 +299,7 @@ def ppo_train_epoch(epoch, loader, iters, rollout_engine, ref_model, actor_sched
             
             # Save full state with lm_checkpoint (including critic)
             lm_checkpoint(lm_config, weight=args.save_weight, model=actor_model, optimizer=actor_optimizer, 
-                         epoch=epoch, step=step, wandb=wandb, save_dir='checkpoints/llm',
+                         epoch=epoch, step=step, save_dir='checkpoints/llm',
                          scheduler=actor_scheduler, critic_model=critic_model, 
                          critic_optimizer=critic_optimizer, critic_scheduler=critic_scheduler)
             actor_model.train()
@@ -343,11 +343,9 @@ if __name__ == "__main__":
     parser.add_argument('--from_weight', default='full_sft', type=str, help="Weights to train from")
     parser.add_argument("--reward_model_path", type=str, default="internlm2-1_8b-reward", help="Reward model path")
     parser.add_argument('--from_resume', default=0, type=int, choices=[0, 1], help="Auto-detect & resume training (0=no, 1=yes)")
-    parser.add_argument("--use_wandb", action="store_true", help="Use wandb")
     # ---- monitoring (trainer/train_monitor.py): TensorBoard curves, view all projects with (from llm/): tensorboard --logdir logs/tensorboard ----
     parser.add_argument("--use_tb", default=1, type=int, choices=[0, 1], help="Log to TensorBoard under --tb_dir (0=no, 1=yes)")
     parser.add_argument("--tb_dir", type=str, default="logs/tensorboard/llm", help="TensorBoard log folder, llm/logs/tensorboard/<project>/ (one sub-folder per run)")
-    parser.add_argument("--wandb_project", type=str, default="DeuModels-PPO", help="wandb project name")
     parser.add_argument("--use_compile", default=0, type=int, choices=[0, 1], help="Use torch.compile acceleration (0=no, 1=yes)")
     parser.add_argument("--debug_mode", action="store_true", help="Print debug samples during training")
     parser.add_argument("--debug_interval", type=int, default=20, help="debug mode: print a sample every N steps")
@@ -375,18 +373,10 @@ if __name__ == "__main__":
     dtype = torch.bfloat16 if args.dtype == "bfloat16" else torch.float16
     autocast_ctx = nullcontext() if device_type == "cpu" else torch.cuda.amp.autocast(dtype=dtype)
     
-    # ========== 4. Configure wandb ==========
-    wandb = None
-    if args.use_wandb and is_main_process():
-        import swanlab as wandb
-        wandb_id = ckp_data.get('wandb_id') if ckp_data else None
-        resume = 'must' if wandb_id else None
-        wandb_run_name = f"DeuModels-PPO-Epoch-{args.epochs}-BS-{args.batch_size}-LR-{args.learning_rate}"
-        wandb.init(project=args.wandb_project, name=wandb_run_name, id=wandb_id, resume=resume)
-    # ========== 4b. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/; also forwards to SwanLab ==========
-    # From here on "wandb" is the TrainMonitor: every existing "if wandb: wandb.log(...)" now writes to TensorBoard.
-    if is_main_process() and (args.use_tb or wandb is not None):
-        wandb = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data), swanlab=wandb, tensorboard=bool(args.use_tb))
+    # ========== 4. TensorBoard: train (and val) curves in <tb_dir>/<run>_<date-time>/ ==========
+    monitor = None
+    if is_main_process() and args.use_tb:
+        monitor = TrainMonitor(args.save_weight, args, log_root=args.tb_dir, resume=bool(ckp_data))
     
     # ========== 5. Init model and data ==========
     base_weight = args.from_weight
@@ -456,9 +446,9 @@ if __name__ == "__main__":
         loader = DataLoader(train_ds, batch_sampler=batch_sampler, num_workers=args.num_workers, pin_memory=True)
         if skip > 0: 
             Logger(f'Epoch [{epoch + 1}/{args.epochs}]: skipping first {start_step} steps, starting from step {start_step + 1}')
-            ppo_train_epoch(epoch, loader, len(loader) + skip, rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, start_step, wandb)
+            ppo_train_epoch(epoch, loader, len(loader) + skip, rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, start_step, monitor)
         else:
-            ppo_train_epoch(epoch, loader, len(loader), rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, 0, wandb)
+            ppo_train_epoch(epoch, loader, len(loader), rollout_engine, ref_model, actor_scheduler, critic_scheduler, reward_model, 0, monitor)
     
     # ========== 9. Clean up distributed processes ==========
     if dist.is_initialized():

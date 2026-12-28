@@ -73,7 +73,7 @@ def init_omni_model(omni_config, from_weight='full_sft', tokenizer_path='model',
     return model.to(device), tokenizer
 
 
-def omni_checkpoint(omni_config, weight='pretrain_omni', model=None, optimizer=None, epoch=0, step=0, wandb=None, save_dir='checkpoints/omni', **kwargs):
+def omni_checkpoint(omni_config, weight='pretrain_omni', model=None, optimizer=None, epoch=0, step=0, save_dir='checkpoints/omni', **kwargs):
     os.makedirs(save_dir, exist_ok=True)
     moe_path = '_moe' if omni_config.use_moe else ''
     ckp_path = f'{save_dir}/{weight}_{omni_config.hidden_size}{moe_path}.pth'
@@ -88,22 +88,13 @@ def omni_checkpoint(omni_config, weight='pretrain_omni', model=None, optimizer=N
         ckp_tmp = ckp_path + '.tmp'
         torch.save({k: v.half() for k, v in state_dict.items()}, ckp_tmp)
         os.replace(ckp_tmp, ckp_path)
-        
-        wandb_id = None
-        if wandb:
-            if hasattr(wandb, 'get_run'):
-                run = wandb.get_run()
-                wandb_id = getattr(run, 'id', None) if run else None
-            else:
-                wandb_id = getattr(wandb, 'id', None)
-        
+
         resume_data = {
             'model': state_dict,
             'optimizer': optimizer.state_dict(),
             'epoch': epoch,
             'step': step,
-            'world_size': dist.get_world_size() if dist.is_initialized() else 1,
-            'wandb_id': wandb_id
+            'world_size': dist.get_world_size() if dist.is_initialized() else 1
         }
         for key, value in kwargs.items():
             if value is not None:
