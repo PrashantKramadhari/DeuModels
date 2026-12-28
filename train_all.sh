@@ -13,6 +13,10 @@
 # or a whole mode, from scratch, in order:  STAGES=llm  STAGES=vision  STAGES=omni  STAGES=everything
 # MoE vision / omni (after llm:moe-sft; new _moe files, the dense weights stay):  STAGES=vision-moe  STAGES=omni-moe
 #   STAGES=moe-all (both)
+# KL-direction experiments, MOPD and self-distillation both ways plus reverse-KL distillation:  STAGES=kd
+#   (forward-KL distillation is the existing llm:distill stage)
+#   Needs out/llm/full_sft_768.pth, toolsft_768.pth, lora_medical_768.pth; distill-reverse (last) also needs the
+#   MoE teacher out/llm/full_sft_768_moe.pth (from llm:moe-pretrain + llm:moe-sft). MOPD restarts if interrupted.
 # DRY=1 lists the stages it would run (and which are done) without starting anything.
 #   (these REPLACE the delivered weights of those stages, e.g. out/llm/full_sft_768.pth, so copy them away first)
 #
@@ -32,6 +36,7 @@ VISION_ALL="vision:pretrain vision:sft"
 OMNI_ALL="omni:t2a omni:a2a-proj omni:a2a"
 VISION_MOE="vision:moe-pretrain vision:moe-sft"
 OMNI_MOE="omni:moe-t2a omni:moe-a2a-proj omni:moe-a2a"
+KD_ALL="llm:mopd llm:mopd-reverse llm:self-distill llm:self-distill-reverse llm:distill-reverse"
 STAGES=${STAGES:-"llm:moe-pretrain llm:moe-sft llm:distill llm:agent-rl"}
 case "$STAGES" in
   llm) STAGES=$LLM_ALL ;;
@@ -40,6 +45,7 @@ case "$STAGES" in
   vision-moe) STAGES=$VISION_MOE ;;
   omni-moe) STAGES=$OMNI_MOE ;;
   moe-all) STAGES="$VISION_MOE $OMNI_MOE" ;;
+  kd) STAGES=$KD_ALL ;;
   everything) STAGES="$LLM_ALL $VISION_ALL $OMNI_ALL" ;;
 esac
 
@@ -57,6 +63,9 @@ resume_file() {
     llm:grpo) echo checkpoints/llm/grpo_768_resume.pth ;;
     llm:ppo) echo checkpoints/llm/ppo_actor_768_resume.pth ;;
     llm:distill) echo checkpoints/llm/full_dist_768_resume.pth ;;
+    llm:distill-reverse) echo checkpoints/llm/full_dist_reverse_768_resume.pth ;;
+    llm:self-distill) echo checkpoints/llm/self_dist_768_resume.pth ;;
+    llm:self-distill-reverse) echo checkpoints/llm/self_dist_reverse_768_resume.pth ;;
     llm:dllm) echo checkpoints/llm/dllm_768_resume.pth ;;
     vision:pretrain) echo checkpoints/vision/pretrain_vlm_768_resume.pth ;;
     vision:sft) echo checkpoints/vision/sft_vlm_768_resume.pth ;;

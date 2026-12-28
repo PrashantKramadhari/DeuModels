@@ -50,6 +50,17 @@ STAGES = {
          'PPO reinforcement learning on rlaif_en'),
         ('distill', 'trainer/llm/train_distillation.py', [],
          'Distillation: a MoE teacher teaches the dense student (the teacher weights must exist first)'),
+        ('mopd', 'trainer/llm/train_mopd.py', [],
+         'Experiment: the student writes answers and copies the general / tool / medical teacher -> mopd'),
+        ('mopd-reverse', 'trainer/llm/train_mopd.py', ['--kl', 'reverse', '--save_weight', 'mopd_reverse'],
+         'Same as mopd with reverse KL(student || teacher) -> mopd_reverse'),
+        ('self-distill', 'trainer/llm/train_distillation.py', ['--teacher_use_moe', '0', '--save_weight', 'self_dist'],
+         'Teacher is a frozen copy of full_sft, forward KL -> self_dist'),
+        ('self-distill-reverse', 'trainer/llm/train_distillation.py',
+         ['--teacher_use_moe', '0', '--kl', 'reverse', '--save_weight', 'self_dist_reverse'],
+         'Self-distillation with reverse KL -> self_dist_reverse'),
+        ('distill-reverse', 'trainer/llm/train_distillation.py', ['--kl', 'reverse', '--save_weight', 'full_dist_reverse'],
+         'Distillation from the MoE teacher with reverse KL -> full_dist_reverse'),
         ('dllm', 'trainer/llm/train_dllm.py', [],
          'Diffusion language model from full_sft: fills in masked tokens instead of writing left to right'),
         ('bench', 'scripts/llm/eval_bench.py', ['--save_dir', 'out/llm', '--weight', 'full_sft'],
@@ -118,6 +129,9 @@ SMALL_GPU = {
     (LLM, 'moe-pretrain'): ['--batch_size', '16', '--accumulation_steps', '16'],
     (LLM, 'moe-sft'): ['--batch_size', '8', '--accumulation_steps', '2'],
     (LLM, 'distill'): ['--batch_size', '16', '--accumulation_steps', '2'],
+    (LLM, 'distill-reverse'): ['--batch_size', '16', '--accumulation_steps', '2'],
+    (LLM, 'self-distill'): ['--batch_size', '16', '--accumulation_steps', '2'],
+    (LLM, 'self-distill-reverse'): ['--batch_size', '16', '--accumulation_steps', '2'],
     (LLM, 'dllm'): ['--batch_size', '8', '--accumulation_steps', '4'],
     (LLM, 'agent-rl'): ['--batch_size', '1', '--num_generations', '2', '--max_seq_len', '512', '--max_gen_len', '384',
                         '--max_total_len', '1024'],
@@ -223,6 +237,15 @@ DEBUG_EVAL = {('llm', 'bench'): ['--limit', '20', '--tasks', 'arc_easy', '--resu
               ('vision', 'eval'): ['--max_new_tokens', '64'], ('vision', 'moe-eval'): ['--max_new_tokens', '64'],
               ('omni', 'eval'): ['--max_new_tokens', '64', '--output_dir', 'debug_out/omni/output_audio/'],
               ('omni', 'moe-eval'): ['--max_new_tokens', '64', '--output_dir', 'debug_out/omni/output_audio/']}
+# Extra arguments for single training entries, debug only (the launch_*.sh recipes do not get them).
+# distill: the default MoE teacher needs out/llm/full_sft_768_moe.pth (from moe-pretrain + moe-sft); a dense teacher
+# lets the entry run without it.
+# mopd: it reads three data files instead of one --data_path.
+_MOPD_DEBUG = ['--general_data', 'dataset/llm/debug/sft_en.jsonl',
+               '--tool_data', 'dataset/llm/debug/toolsft_mix_en.jsonl',
+               '--medical_data', 'dataset/llm/debug/lora_medical_en.jsonl']
+DEBUG_EXTRA = {(LLM, 'distill'): ['--teacher_use_moe', '0'], (LLM, 'distill-reverse'): ['--teacher_use_moe', '0'],
+               (LLM, 'mopd'): _MOPD_DEBUG, (LLM, 'mopd-reverse'): _MOPD_DEBUG}
 
 
 def script_flags(script):
@@ -314,6 +337,7 @@ def vscode_configs():
                 tag = 'debug_' + name.replace('-', '_')
                 name_flag = '--lora_name' if script.endswith('train_lora.py') else '--save_weight'
                 args = args + debug_args(script, args) + ['--save_dir', f'debug_out/{mode}', name_flag, tag]
+                args += DEBUG_EXTRA.get((mode, name), [])
                 label += f'  (debug: tiny data, saves debug_out/{mode}/{tag}_*)'
                 pre = DEBUG_TASK
             elif (mode, name) in DEBUG_EVAL:

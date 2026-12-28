@@ -512,7 +512,247 @@
         "--save_dir",
         "debug_out/llm",
         "--save_weight",
-        "debug_distill"
+        "debug_distill",
+        "--teacher_use_moe",
+        "0"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      },
+      "preLaunchTask": "DeuModels: make debug data"
+    },
+    {
+      "name": "LLM · mopd  (debug: tiny data, saves debug_out/llm/debug_mopd_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 12
+      },
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_mopd.py",
+      "args": [
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--use_tb",
+        "0",
+        "--max_gen_len",
+        "64",
+        "--debug_mode",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_mopd",
+        "--general_data",
+        "dataset/llm/debug/sft_en.jsonl",
+        "--tool_data",
+        "dataset/llm/debug/toolsft_mix_en.jsonl",
+        "--medical_data",
+        "dataset/llm/debug/lora_medical_en.jsonl"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      },
+      "preLaunchTask": "DeuModels: make debug data"
+    },
+    {
+      "name": "LLM · mopd-reverse  (debug: tiny data, saves debug_out/llm/debug_mopd_reverse_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 13
+      },
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_mopd.py",
+      "args": [
+        "--kl",
+        "reverse",
+        "--save_weight",
+        "mopd_reverse",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--use_tb",
+        "0",
+        "--max_gen_len",
+        "64",
+        "--debug_mode",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_mopd_reverse",
+        "--general_data",
+        "dataset/llm/debug/sft_en.jsonl",
+        "--tool_data",
+        "dataset/llm/debug/toolsft_mix_en.jsonl",
+        "--medical_data",
+        "dataset/llm/debug/lora_medical_en.jsonl"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      },
+      "preLaunchTask": "DeuModels: make debug data"
+    },
+    {
+      "name": "LLM · self-distill  (debug: tiny data, saves debug_out/llm/debug_self_distill_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 14
+      },
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_distillation.py",
+      "args": [
+        "--teacher_use_moe",
+        "0",
+        "--save_weight",
+        "self_dist",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/sft_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_self_distill"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      },
+      "preLaunchTask": "DeuModels: make debug data"
+    },
+    {
+      "name": "LLM · self-distill-reverse  (debug: tiny data, saves debug_out/llm/debug_self_distill_reverse_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 15
+      },
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_distillation.py",
+      "args": [
+        "--teacher_use_moe",
+        "0",
+        "--kl",
+        "reverse",
+        "--save_weight",
+        "self_dist_reverse",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/sft_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_self_distill_reverse"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "HF_DATASETS_CACHE": "${workspaceFolder}/.hf_datasets_cache"
+      },
+      "preLaunchTask": "DeuModels: make debug data"
+    },
+    {
+      "name": "LLM · distill-reverse  (debug: tiny data, saves debug_out/llm/debug_distill_reverse_*)",
+      "python": "${workspaceFolder}/.venv-deumodels/bin/python",
+      "presentation": {
+        "group": "LLM",
+        "order": 16
+      },
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/trainer/llm/train_distillation.py",
+      "args": [
+        "--kl",
+        "reverse",
+        "--save_weight",
+        "full_dist_reverse",
+        "--epochs",
+        "1",
+        "--batch_size",
+        "2",
+        "--accumulation_steps",
+        "1",
+        "--num_workers",
+        "0",
+        "--log_interval",
+        "1",
+        "--save_interval",
+        "10",
+        "--eval_interval",
+        "10",
+        "--eval_batches",
+        "2",
+        "--use_tb",
+        "0",
+        "--data_path",
+        "dataset/llm/debug/sft_en.jsonl",
+        "--save_dir",
+        "debug_out/llm",
+        "--save_weight",
+        "debug_distill_reverse",
+        "--teacher_use_moe",
+        "0"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
@@ -527,7 +767,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "LLM",
-        "order": 12
+        "order": 17
       },
       "type": "debugpy",
       "request": "launch",
@@ -567,7 +807,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "LLM",
-        "order": 13
+        "order": 18
       },
       "type": "debugpy",
       "request": "launch",
@@ -596,7 +836,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "LLM",
-        "order": 14
+        "order": 19
       },
       "type": "debugpy",
       "request": "launch",
@@ -619,7 +859,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "LLM",
-        "order": 15
+        "order": 20
       },
       "type": "debugpy",
       "request": "launch",
@@ -642,7 +882,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "LLM",
-        "order": 16
+        "order": 21
       },
       "type": "debugpy",
       "request": "launch",
@@ -663,7 +903,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "VISION",
-        "order": 17
+        "order": 22
       },
       "type": "debugpy",
       "request": "launch",
@@ -707,7 +947,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "VISION",
-        "order": 18
+        "order": 23
       },
       "type": "debugpy",
       "request": "launch",
@@ -751,7 +991,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "VISION",
-        "order": 19
+        "order": 24
       },
       "type": "debugpy",
       "request": "launch",
@@ -772,7 +1012,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "VISION",
-        "order": 20
+        "order": 25
       },
       "type": "debugpy",
       "request": "launch",
@@ -790,7 +1030,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "VISION",
-        "order": 21
+        "order": 26
       },
       "type": "debugpy",
       "request": "launch",
@@ -836,7 +1076,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "VISION",
-        "order": 22
+        "order": 27
       },
       "type": "debugpy",
       "request": "launch",
@@ -882,7 +1122,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "VISION",
-        "order": 23
+        "order": 28
       },
       "type": "debugpy",
       "request": "launch",
@@ -905,7 +1145,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "OMNI",
-        "order": 24
+        "order": 29
       },
       "type": "debugpy",
       "request": "launch",
@@ -965,7 +1205,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "OMNI",
-        "order": 25
+        "order": 30
       },
       "type": "debugpy",
       "request": "launch",
@@ -1027,7 +1267,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "OMNI",
-        "order": 26
+        "order": 31
       },
       "type": "debugpy",
       "request": "launch",
@@ -1087,7 +1327,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "OMNI",
-        "order": 27
+        "order": 32
       },
       "type": "debugpy",
       "request": "launch",
@@ -1110,7 +1350,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "OMNI",
-        "order": 28
+        "order": 33
       },
       "type": "debugpy",
       "request": "launch",
@@ -1128,7 +1368,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "OMNI",
-        "order": 29
+        "order": 34
       },
       "type": "debugpy",
       "request": "launch",
@@ -1190,7 +1430,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "OMNI",
-        "order": 30
+        "order": 35
       },
       "type": "debugpy",
       "request": "launch",
@@ -1254,7 +1494,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "OMNI",
-        "order": 31
+        "order": 36
       },
       "type": "debugpy",
       "request": "launch",
@@ -1316,7 +1556,7 @@
       "python": "${workspaceFolder}/.venv-deumodels/bin/python",
       "presentation": {
         "group": "OMNI",
-        "order": 32
+        "order": 37
       },
       "type": "debugpy",
       "request": "launch",

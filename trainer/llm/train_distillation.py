@@ -33,7 +33,9 @@ warnings.filterwarnings('ignore')
 #   L    = α · L_CE + (1 - α) · L_KD     L_CE = cross-entropy against the real next token (+ MoE aux loss if any)
 # τ > 1 softens both distributions, so the student also learns which wrong tokens the teacher finds plausible.
 # The τ² factor keeps the gradient size independent of τ.
-def distillation_loss(student_logits, teacher_logits, temperature=1.0, reduction='batchmean'):
+# --kl reverse swaps the two distributions: L_KD = τ² · KL(q_S || p_T), averaged over the student's own probabilities,
+# so it mainly punishes probability put on tokens the teacher finds unlikely.
+def distillation_loss(student_logits, teacher_logits, temperature=1.0, reduction='batchmean', direction='forward'):
     if student_logits.size(0) == 0 and reduction == 'batchmean':
         return student_logits.sum() * 0.0
     with torch.no_grad():
@@ -41,15 +43,15 @@ def distillation_loss(student_logits, teacher_logits, temperature=1.0, reduction
 
     student_log_probs = F.log_softmax(student_logits / temperature, dim=-1)
 
-    kl = F.kl_div(
-        student_log_probs,
-        teacher_probs,
-        reduction=reduction
-    )
+    if direction == 'reverse':
+        teacher_log_probs = F.log_softmax(teacher_logits / temperature, dim=-1).detach()
+        kl = F.kl_div(teacher_log_probs, student_log_probs, reduction=reduction, log_target=True)
+    else:
+        kl = F.kl_div(student_log_probs, teacher_probs, reduction=reduction)
     return (temperature ** 2) * kl
 
 
-def train_epoch(epoch, loader, iters, teacher_model, lm_config_student, start_step=0, monitor=None, alpha=0.0, temperature=1.0):
+def train_epoch(epoch, loader, iters, teacher_model, lm_config_student, start_step=0, monitor=None, alpha=0.0, temperature=1.0, direction='forward'):
     start_time = time.time()
     
     if teacher_model is not None:
@@ -95,7 +97,8 @@ def train_epoch(epoch, loader, iters, teacher_model, lm_config_student, start_st
             distill_loss = distillation_loss(
                 student_logits.view(-1, student_logits.size(-1))[loss_mask_flat == 1],
                 teacher_logits.view(-1, teacher_logits.size(-1))[loss_mask_flat == 1],
-                temperature=temperature
+                temperature=temperature,
+                direction=direction
             )
         else:
             distill_loss = torch.tensor(0.0, device=args.device)
@@ -183,6 +186,7 @@ if __name__ == "__main__":
     parser.add_argument('--from_teacher_weight', default='full_sft', type=str, help="Teacher weights")
     parser.add_argument('--from_resume', default=0, type=int, choices=[0, 1], help="Auto-detect & resume training (0=no, 1=yes)")
     parser.add_argument('--alpha', default=0.5, type=float, help="CE loss weight, total loss=alpha*CE+(1-alpha)*KL")
+    parser.add_argument('--kl', default='forward', choices=['forward', 'reverse'], help="KL direction: forward = KL(teacher||student), reverse = KL(student||teacher)")
     parser.add_argument('--temperature', default=1.5, type=float, help="Distillation temperature (recommended 1.0-2.0)")
     # ---- monitoring (trainer/train_monitor.py): TensorBoard curves, view all projects with (from llm/): tensorboard --logdir logs/tensorboard ----
     parser.add_argument("--use_tb", default=1, type=int, choices=[0, 1], help="Log to TensorBoard under --tb_dir (0=no, 1=yes)")
@@ -256,9 +260,9 @@ if __name__ == "__main__":
         loader = DataLoader(train_ds, batch_sampler=batch_sampler, num_workers=args.num_workers, pin_memory=True)
         if skip > 0: 
             Logger(f'Epoch [{epoch + 1}/{args.epochs}]: skipping first {start_step} steps, starting from step {start_step + 1}')
-            train_epoch(epoch, loader, len(loader) + skip, teacher_model, lm_config_student, start_step, monitor, args.alpha, args.temperature)
+            train_epoch(epoch, loader, len(loader) + skip, teacher_model, lm_config_student, start_step, monitor, args.alpha, args.temperature, args.kl)
         else:
-            train_epoch(epoch, loader, len(loader), teacher_model, lm_config_student, 0, monitor, args.alpha, args.temperature)
+            train_epoch(epoch, loader, len(loader), teacher_model, lm_config_student, 0, monitor, args.alpha, args.temperature, args.kl)
     
     # ========== 9. Clean up distributed processes ==========
     if dist.is_initialized():

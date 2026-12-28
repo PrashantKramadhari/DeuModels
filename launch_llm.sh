@@ -26,22 +26,27 @@ show() {
   echo "DeuModels LLM (text model). Usage: ./launch_llm.sh <stage> [args...]"
   echo "GPU: ${GPU_MB:-?} MB -> profile $DEU_GPU (DEU_GPU=small|full to change it)"
   echo
-  printf "  %-15s %s\n" pretrain 'Pretrain from scratch on pretrain_en -> out/llm/pretrain_768.pth'
-  printf "  %-15s %s\n" sft 'Chat fine-tune on sft_en: pretrain -> full_sft'
-  printf "  %-15s %s\n" moe-pretrain 'MoE model (4 experts, 198M parameters): pretrain from scratch -> out/llm/pretrain_768_moe.pth'
-  printf "  %-15s %s\n" moe-sft 'MoE chat fine-tune: pretrain_768_moe -> full_sft_768_moe'
-  printf "  %-15s %s\n" tool-sft 'Tool-calling fine-tune: full_sft -> toolsft (needs dataset/llm/toolsft_mix_en.jsonl)'
-  printf "  %-15s %s\n" dpo 'Preference tuning on dpo_en: full_sft -> dpo'
-  printf "  %-15s %s\n" lora 'Medical LoRA adapter on lora_medical_en: full_sft -> lora_medical (under 1 MB)'
-  printf "  %-15s %s\n" agent-rl 'Agentic RL with tools (CISPO): toolsft -> agent; uses the internlm2-1_8b-reward model'
-  printf "  %-15s %s\n" grpo 'GRPO reinforcement learning on rlaif_en'
-  printf "  %-15s %s\n" ppo 'PPO reinforcement learning on rlaif_en'
-  printf "  %-15s %s\n" distill 'Distillation: a MoE teacher teaches the dense student (the teacher weights must exist first)'
-  printf "  %-15s %s\n" dllm 'Diffusion language model from full_sft: fills in masked tokens instead of writing left to right'
-  printf "  %-15s %s\n" bench 'Five multiple-choice benchmarks. Another model: add --weight <name> (e.g. --weight toolsft)'
-  printf "  %-15s %s\n" toolcall-test 'Three tool-calling tests on the tool model (held-out, paraphrased, unseen tools)'
-  printf "  %-15s %s\n" val 'Validation loss / perplexity of a checkpoint (default full_sft on sft_en_val)'
-  printf "  %-15s %s\n" chat 'Chat with a checkpoint in the terminal (default full_sft)'
+  printf "  %-22s %s\n" pretrain 'Pretrain from scratch on pretrain_en -> out/llm/pretrain_768.pth'
+  printf "  %-22s %s\n" sft 'Chat fine-tune on sft_en: pretrain -> full_sft'
+  printf "  %-22s %s\n" moe-pretrain 'MoE model (4 experts, 198M parameters): pretrain from scratch -> out/llm/pretrain_768_moe.pth'
+  printf "  %-22s %s\n" moe-sft 'MoE chat fine-tune: pretrain_768_moe -> full_sft_768_moe'
+  printf "  %-22s %s\n" tool-sft 'Tool-calling fine-tune: full_sft -> toolsft (needs dataset/llm/toolsft_mix_en.jsonl)'
+  printf "  %-22s %s\n" dpo 'Preference tuning on dpo_en: full_sft -> dpo'
+  printf "  %-22s %s\n" lora 'Medical LoRA adapter on lora_medical_en: full_sft -> lora_medical (under 1 MB)'
+  printf "  %-22s %s\n" agent-rl 'Agentic RL with tools (CISPO): toolsft -> agent; uses the internlm2-1_8b-reward model'
+  printf "  %-22s %s\n" grpo 'GRPO reinforcement learning on rlaif_en'
+  printf "  %-22s %s\n" ppo 'PPO reinforcement learning on rlaif_en'
+  printf "  %-22s %s\n" distill 'Distillation: a MoE teacher teaches the dense student (the teacher weights must exist first)'
+  printf "  %-22s %s\n" mopd 'Experiment: the student writes answers and copies the general / tool / medical teacher -> mopd'
+  printf "  %-22s %s\n" mopd-reverse 'Same as mopd with reverse KL(student || teacher) -> mopd_reverse'
+  printf "  %-22s %s\n" self-distill 'Teacher is a frozen copy of full_sft, forward KL -> self_dist'
+  printf "  %-22s %s\n" self-distill-reverse 'Self-distillation with reverse KL -> self_dist_reverse'
+  printf "  %-22s %s\n" distill-reverse 'Distillation from the MoE teacher with reverse KL -> full_dist_reverse'
+  printf "  %-22s %s\n" dllm 'Diffusion language model from full_sft: fills in masked tokens instead of writing left to right'
+  printf "  %-22s %s\n" bench 'Five multiple-choice benchmarks. Another model: add --weight <name> (e.g. --weight toolsft)'
+  printf "  %-22s %s\n" toolcall-test 'Three tool-calling tests on the tool model (held-out, paraphrased, unseen tools)'
+  printf "  %-22s %s\n" val 'Validation loss / perplexity of a checkpoint (default full_sft on sft_en_val)'
+  printf "  %-22s %s\n" chat 'Chat with a checkpoint in the terminal (default full_sft)'
 }
 
 if [ $# -eq 0 ] || [ "$1" = list ] || [ "$1" = -h ] || [ "$1" = --help ]; then
@@ -68,6 +73,14 @@ case "$stage" in
      exec "$PY" trainer/llm/train_ppo.py ${S[@]+"${S[@]}"} "$@" ;;
   distill) S=(); [ "$DEU_GPU" = small ] && S=(--batch_size 16 --accumulation_steps 2) && echo "small-GPU settings: --batch_size 16 --accumulation_steps 2"
      exec "$PY" trainer/llm/train_distillation.py ${S[@]+"${S[@]}"} "$@" ;;
+  mopd) exec "$PY" trainer/llm/train_mopd.py "$@" ;;
+  mopd-reverse) exec "$PY" trainer/llm/train_mopd.py --kl reverse --save_weight mopd_reverse "$@" ;;
+  self-distill) S=(); [ "$DEU_GPU" = small ] && S=(--batch_size 16 --accumulation_steps 2) && echo "small-GPU settings: --batch_size 16 --accumulation_steps 2"
+     exec "$PY" trainer/llm/train_distillation.py --teacher_use_moe 0 --save_weight self_dist ${S[@]+"${S[@]}"} "$@" ;;
+  self-distill-reverse) S=(); [ "$DEU_GPU" = small ] && S=(--batch_size 16 --accumulation_steps 2) && echo "small-GPU settings: --batch_size 16 --accumulation_steps 2"
+     exec "$PY" trainer/llm/train_distillation.py --teacher_use_moe 0 --kl reverse --save_weight self_dist_reverse ${S[@]+"${S[@]}"} "$@" ;;
+  distill-reverse) S=(); [ "$DEU_GPU" = small ] && S=(--batch_size 16 --accumulation_steps 2) && echo "small-GPU settings: --batch_size 16 --accumulation_steps 2"
+     exec "$PY" trainer/llm/train_distillation.py --kl reverse --save_weight full_dist_reverse ${S[@]+"${S[@]}"} "$@" ;;
   dllm) S=(); [ "$DEU_GPU" = small ] && S=(--batch_size 8 --accumulation_steps 4) && echo "small-GPU settings: --batch_size 8 --accumulation_steps 4"
      exec "$PY" trainer/llm/train_dllm.py ${S[@]+"${S[@]}"} "$@" ;;
   bench) exec "$PY" scripts/llm/eval_bench.py --save_dir out/llm --weight full_sft "$@" ;;
