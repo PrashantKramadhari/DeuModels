@@ -39,7 +39,7 @@ appendix. For worked examples (resume, try without overwriting, compare models, 
 ./launch_llm.sh self-distill    # teacher = frozen copy of full_sft             -> self_dist  (also: self-distill-reverse)
 ./launch_llm.sh mopd            # student writes, general/tool/medical teacher grades -> mopd  (also: mopd-reverse)
 ./launch_llm.sh dllm            # diffusion LM from full_sft                    -> dllm
-nohup ./train_all.sh > logs/train_all.log 2>&1 &     # moe-pretrain, moe-sft, distill, agent-rl, then the kd group (STAGES="mode:stage ..." for others)
+nohup ./train_all.sh > logs/train_all.log 2>&1 &     # moe-pretrain, moe-sft, distill, agent-rl, then moe-all and kd (STAGES="mode:stage ..." for others)
 DRY=1 STAGES=moe-all ./train_all.sh                  # show a plan without starting it (groups: vision-moe, omni-moe, moe-all)
 STAGES=kd ./train_all.sh                             # MOPD and self-distillation, forward and reverse KL, plus distill-reverse
 python trainer/llm/train_tokenizer_en.py --install    # retrain the English tokenizer (never needed for normal training)

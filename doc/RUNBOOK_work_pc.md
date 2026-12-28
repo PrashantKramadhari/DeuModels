@@ -146,7 +146,7 @@ Peak memory measured here with the small profile, so on 48 GB every stage has pl
 ### The stages still to do, all at once
 
 ```bash
-nohup ./train_all.sh > logs/train_all.log 2>&1 &     # moe-pretrain -> moe-sft -> distill -> agent-rl -> the kd stages, one after another
+nohup ./train_all.sh > logs/train_all.log 2>&1 &     # moe-pretrain -> moe-sft -> distill -> agent-rl -> MoE vision and omni -> the kd stages
 tail -f logs/train_all.log                           # START / DONE per stage; each stage's output: logs/train_llm_<stage>.log
 ```
 
